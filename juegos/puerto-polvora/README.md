@@ -8,7 +8,7 @@ Shooter 3D multijugador que corre entero en el navegador. Un puerto de cerros co
 - **Crear sala**: partida privada con un código de 5 letras y un enlace para invitar. Mientras esperas practicas con bots; al llegar el primer invitado empieza una ronda nueva.
 - **Solo con bots**: sin conexión con nadie, y la pausa detiene la partida.
 - **Bots**: tranquilos, con oficio, bravos o leyenda, y de 0 a 11. Vale para tus partidas a solas y las salas que abras.
-- **Mapa**: Puerto, Varadero, Salitrera, Glaciar o Combate Naval de Iquique; o todos por turnos, uno por ronda. La partida pública siempre rota.
+- **Mapa**: Puerto, Varadero, Salitrera, Glaciar, Combate Naval de Iquique o Puente Alto; o todos por turnos, uno por ronda. La partida pública siempre rota.
 - Caben hasta 12 personas por sala. Arriba se ve cuántas hay y la demora de tu conexión.
 
 La primera partida trae un tutorial de seis pasos que no interrumpe. Al final de cada ronda hay resumen, apodo, récord propio y revancha inmediata si todos la piden.
