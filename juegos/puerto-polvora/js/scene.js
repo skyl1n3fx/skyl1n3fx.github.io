@@ -98,7 +98,7 @@ function materials() {
 }
 
 export function buildScene(world, parent) {
-  const scene = new T.Group(), mats = materials(), theme = THEMES[world.id]; parent.add(scene);
+  const scene = new T.Group(), theme = THEMES[world.id], mats = theme?.mats ? theme.mats(materials(), tex, world) : materials(); parent.add(scene);
   const b = Object.fromEntries(Object.keys(mats).map(k => [k, new Batch()]));
 
   // Suelo de adoquines
@@ -121,7 +121,7 @@ export function buildScene(world, parent) {
       continue;
     }
     const crate = s.kind === 'wood' && color === C.madera && x1 - x0 < 1.6;
-    b[s.kind].box(x0, y0, z0, x1, y1, z1, color);
+    b[s.kind]?.box(x0, y0, z0, x1, y1, z1, color); // las clases sin material las dibuja el decorado de su mapa
     if (crate) for (const [a, c] of [[x0, z0], [x1 - 0.12, z0], [x0, z1 - 0.12], [x1 - 0.12, z1 - 0.12]]) {
       b.wood.box(a - 0.03, y0, c - 0.03, a + 0.15, y1 + 0.02, c + 0.15, 0x7d5230);
     }
@@ -273,8 +273,8 @@ function sunlight(color, power, at) {
 
 function themed(world, scene, b, mats, th) {
   const uT = { value: 0 }, fog = new T.Color(th.fog[0]);
-  const move = decorate(world.id, { scene, b, rnd, pick, uT, T0: tex, water: (a, c, g, k = 1.6) => water(uT, fog, a, c, g, th.sun, k) });
+  const move = decorate(world.id, { scene, b, rnd, pick, uT, T0: tex, world, water: (a, c, g, k = 1.6) => water(uT, fog, a, c, g, th.sun, k) });
   for (const k in b) if (b[k].p.length) scene.add(b[k].mesh(mats[k], k !== 'glow'));
   scene.add(skyOf(th.sky, th.sun, uT), sunlight(...th.light, th.sun), new T.HemisphereLight(...th.hemi));
-  return { root: scene, fog: new T.Fog(fog, th.fog[1], th.fog[2]), exposure: th.exposure, key: th.key, fill: [th.fill[0], th.fill[2]], tick: t => { uT.value = t; move(t); } };
+  return { root: scene, fog: new T.Fog(fog, th.fog[1], th.fog[2]), exposure: th.exposure, key: th.key, fill: [th.fill[0], th.fill[2]], tour: th.tour, tick: t => { uT.value = t; move(t); } };
 }
