@@ -1,0 +1,66 @@
+// Datos de las armas y pruebas de impacto. Sin dependencias: lo usan el cliente, el anfitrión y los tests.
+export const WEAPONS = [
+  { name: 'Fusil', dmg: 19, head: 1.8, delay: 0.094, mag: 30, reload: 1.7, spread: 0.014, ads: 0.003, pellets: 1, auto: true, fov: 55, kick: 0.012, near: 28, far: 60, min: 0.55 },
+  { name: 'Escopeta', dmg: 12, head: 1.3, delay: 0.8, mag: 6, reload: 2.1, spread: 0.055, ads: 0.04, pellets: 9, auto: false, fov: 62, kick: 0.05, near: 8, far: 24, min: 0.2 },
+  { name: 'Francotirador', dmg: 85, head: 2, delay: 1.25, mag: 5, reload: 2.5, spread: 0.06, ads: 0, pellets: 1, auto: false, fov: 20, kick: 0.06, near: 200, far: 201, min: 1 },
+  { name: 'Lanzacohetes', dmg: 100, head: 1, delay: 1, mag: 1, reload: 1.3, spread: 0, ads: 0, pellets: 1, auto: false, fov: 60, kick: 0.05, near: 200, far: 201, min: 1, rocket: true },
+];
+export const ROCKET_SPEED = 36, SPLASH = 4.6, MAX_ROCKETS = 6;
+export const BODY_R = 0.44, HEAD_R = 0.27;
+export const heightOf = slide => (slide ? 1.1 : 1.8);
+
+export function falloff(w, dist) {
+  const k = Math.min(1, Math.max(0, (dist - w.near) / (w.far - w.near)));
+  return 1 - k * (1 - w.min);
+}
+
+export const dirOf = (yaw, pitch) => {
+  const c = Math.cos(pitch);
+  return { x: -Math.sin(yaw) * c, y: Math.sin(pitch), z: -Math.cos(yaw) * c };
+};
+
+export function spreadDir(d, amount, rnd = Math.random) {
+  if (!amount) return d;
+  const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * amount;
+  // Base perpendicular a la dirección de tiro
+  const h = Math.hypot(d.x, d.z) || 1e-6, rx = -d.z / h, rz = d.x / h;
+  const ux = -rz * d.y, uy = rz * d.x - rx * d.z, uz = rx * d.y;
+  const c = Math.cos(a) * r, s = Math.sin(a) * r;
+  const o = { x: d.x + rx * c + ux * s, y: d.y + uy * s, z: d.z + rz * c + uz * s };
+  const l = Math.hypot(o.x, o.y, o.z);
+  return { x: o.x / l, y: o.y / l, z: o.z / l };
+}
+
+// Rayo contra un jugador (p.x, p.y, p.z = pies). Devuelve { t, head } o null.
+export function rayPlayer(o, d, p, slide, maxT) {
+  const h = heightOf(slide), headY = p.y + h - 0.2;
+  let best = null;
+  {
+    const ox = o.x - p.x, oy = o.y - headY, oz = o.z - p.z;
+    const b = ox * d.x + oy * d.y + oz * d.z, c = ox * ox + oy * oy + oz * oz - HEAD_R * HEAD_R;
+    const q = b * b - c;
+    if (q >= 0) { const t = -b - Math.sqrt(q); if (t > 0 && t < maxT) best = { t, head: true }; }
+  }
+  const ox = o.x - p.x, oz = o.z - p.z;
+  const a = d.x * d.x + d.z * d.z;
+  if (a > 1e-9) {
+    const b = ox * d.x + oz * d.z, c = ox * ox + oz * oz - BODY_R * BODY_R, q = b * b - a * c;
+    if (q >= 0) {
+      const t = (-b - Math.sqrt(q)) / a, y = o.y + d.y * t;
+      if (t > 0 && t < maxT && y >= p.y && y <= p.y + h - 0.38 && (!best || t < best.t)) best = { t, head: false };
+    }
+  }
+  return best;
+}
+
+// Daño de explosión sobre un jugador, o 0. `world` tapa la onda expansiva.
+export function splashDamage(world, at, p, slide) {
+  const cy = p.y + heightOf(slide) / 2;
+  const dx = p.x - at.x, dy = cy - at.y, dz = p.z - at.z, dist = Math.hypot(dx, dy, dz);
+  if (dist > SPLASH) return 0;
+  if (dist > 0.8) {
+    const hit = world.raycast(at, { x: dx / dist, y: dy / dist, z: dz / dist }, dist - 0.3);
+    if (hit) return 0;
+  }
+  return Math.round(WEAPONS[3].dmg * Math.min(1, 1.25 - dist / SPLASH));
+}
