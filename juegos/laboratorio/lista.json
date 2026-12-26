@@ -1,0 +1,154 @@
+{
+ "juegos": [
+  {
+   "id": "bomba-caliente",
+   "titulo": "Bomba caliente",
+   "frase": "Una bomba pasa de mano en mano y nadie sabe cuándo explota.",
+   "min": 2,
+   "max": 8,
+   "tipo": "competitivo",
+   "controles": "Moverte y embestir",
+   "colores": [
+    "#ffc21f",
+    "#1b1420",
+    "#e8281e"
+   ],
+   "listo": true
+  },
+  {
+   "id": "tinta-invisible",
+   "titulo": "Tinta invisible",
+   "frase": "Nadie se ve. Solo quedan las huellas, y un golpe basta.",
+   "min": 2,
+   "max": 8,
+   "tipo": "competitivo",
+   "controles": "Moverte y golpear",
+   "colores": [
+    "#5d9a86",
+    "#12203a",
+    "#e5391c"
+   ],
+   "listo": true
+  },
+  {
+   "id": "iman-humano",
+   "titulo": "Imán humano",
+   "frase": "Cambia de polo para lanzar rivales y chatarra al vacío.",
+   "min": 2,
+   "max": 6,
+   "tipo": "competitivo",
+   "controles": "Moverte y cambiar de polo",
+   "colores": [
+    "#c8452f",
+    "#1f2430",
+    "#3f7fd1"
+   ],
+   "listo": true
+  },
+  {
+   "id": "sombra-larga",
+   "titulo": "Sombra larga",
+   "frase": "El sol gira: vive en la sombra y empuja a los demás a la luz.",
+   "min": 2,
+   "max": 8,
+   "tipo": "competitivo",
+   "controles": "Moverte y empujar",
+   "colores": [
+    "#f2b56b",
+    "#3a2140",
+    "#d6502e"
+   ],
+   "listo": true
+  },
+  {
+   "id": "eco-de-ti",
+   "titulo": "Eco de ti",
+   "frase": "Tu ronda anterior vuelve como un clon que dispara igual que tú.",
+   "min": 2,
+   "max": 4,
+   "tipo": "competitivo",
+   "controles": "Moverte, apuntar y disparar",
+   "colores": [
+    "#e9dfc7",
+    "#23303d",
+    "#e2582b"
+   ],
+   "listo": true
+  },
+  {
+   "id": "pesca-pesada",
+   "titulo": "Pesca pesada",
+   "frase": "Pesca monstruos que te arrastran y corta el sedal de los demás.",
+   "min": 2,
+   "max": 6,
+   "tipo": "competitivo",
+   "controles": "Navegar, lanzar y cortar",
+   "colores": [
+    "#1f7a8c",
+    "#0b2b33",
+    "#f4a340"
+   ],
+   "listo": true
+  },
+  {
+   "id": "ladrones-de-gravedad",
+   "titulo": "Ladrones de gravedad",
+   "frase": "Gira la gravedad de toda la sala y llega primero a la joya.",
+   "min": 2,
+   "max": 4,
+   "tipo": "competitivo",
+   "controles": "Moverte y girar la gravedad",
+   "colores": [
+    "#8c2f39",
+    "#1d1512",
+    "#e9c46a"
+   ],
+   "listo": true
+  },
+  {
+   "id": "un-solo-boton",
+   "titulo": "Un solo botón",
+   "frase": "Pruebas de ocho segundos, cada vez más rápidas, con un botón.",
+   "min": 2,
+   "max": 8,
+   "tipo": "competitivo",
+   "controles": "Un botón",
+   "colores": [
+    "#f25c54",
+    "#22223b",
+    "#f7f3e3"
+   ],
+   "listo": true
+  },
+  {
+   "id": "rebaño",
+   "titulo": "Rebaño",
+   "frase": "Dos equipos de perros, cientos de ovejas y un ladrido que asusta.",
+   "min": 2,
+   "max": 6,
+   "tipo": "competitivo",
+   "controles": "Correr y ladrar",
+   "colores": [
+    "#8fb84e",
+    "#23301a",
+    "#d9482b"
+   ],
+   "listo": true
+  },
+  {
+   "id": "cuerda-comun",
+   "titulo": "Cuerda común",
+   "frase": "Todos escalan atados a la misma cuerda. Si uno cae, tira del resto.",
+   "min": 1,
+   "max": 4,
+   "tipo": "cooperativo",
+   "controles": "Trepar y agarrarte",
+   "colores": [
+    "#a9c6d9",
+    "#26323f",
+    "#e4572e"
+   ],
+   "listo": true
+  }
+ ]
+}

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laboratorio de juegos</title>
+<meta name="description" content="Prototipos multijugador para el navegador. Juega uno y vota si merece seguir.">
+<meta name="theme-color" content="#1746d1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231746d1'/%3E%3Cpath d='M12 5h8v2h-1v6l7 11q1.5 3-2 3H8q-3.5 0-2-3l7-11V7h-1z' fill='%23fff'/%3E%3Ccircle cx='14' cy='22' r='2.2' fill='%231746d1'/%3E%3Ccircle cx='19' cy='19' r='1.5' fill='%231746d1'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="kit/letras.css">
+<style>
+*,*::before,*::after{box-sizing:border-box}[hidden]{display:none!important}
+:root{--azul:#1746d1;--negro:#10131c;--gris:#e7eaf2;--t:'Dela Gothic One','Schibsted',sans-serif}
+body{margin:0;background:#fff;color:var(--negro);font:500 17px/1.45 Schibsted,system-ui,sans-serif;padding-bottom:96px}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--negro);outline-offset:3px}
+.cab{background:var(--azul);color:#fff;padding:clamp(28px,5vw,64px) clamp(18px,4.5vw,72px) clamp(24px,3vw,40px)}
+.cab :focus-visible{outline-color:#fff}
+h1{margin:0;font:400 clamp(44px,10.4vw,168px)/.92 var(--t);letter-spacing:-.035em;text-wrap:balance}
+.cab p{margin:clamp(20px,3.6vw,54px) 0 0;font-size:clamp(18px,1.7vw,24px);line-height:1.35;max-width:32em;text-wrap:pretty}
+.filtros{display:flex;flex-wrap:wrap;gap:14px 34px;margin-top:clamp(22px,3vw,40px)}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+legend{float:left;font-weight:800;margin-right:8px;padding:0}
+.f{border:2px solid #fff;background:none;color:#fff;border-radius:22px;min-height:42px;min-width:42px;padding:0 14px;font-weight:800}
+.f[aria-pressed=true]{background:#fff;color:var(--azul)}.f:hover:not([aria-pressed=true]){background:rgba(255,255,255,.18)}
+main{padding:clamp(18px,3vw,44px) clamp(18px,4.5vw,72px);display:grid;gap:clamp(18px,2.4vw,36px);grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))}
+.j{background:var(--c);color:var(--x);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.j :focus-visible{outline-color:var(--x)}
+.foto{display:block;position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--c)}
+.foto img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.j:hover .foto img{transform:scale(1.035)}
+.sello{position:absolute;right:18px;top:16px;font:400 clamp(22px,2.3vw,32px)/1 var(--t);background:#fff;color:var(--negro);border:4px solid var(--negro);border-radius:10px;padding:10px 16px 12px;transform:rotate(-7deg);animation:cae .28s cubic-bezier(.2,1.5,.4,1)}
+.sello[data-v=descartar]{background:var(--negro);color:#fff;border-color:#fff}.sello[data-v=seguir]{background:var(--azul);color:#fff;border-color:#fff}
+@keyframes cae{from{transform:rotate(-20deg) scale(1.9);opacity:0}}
+.cuerpo{padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px;flex:1}
+h2{margin:0;font:400 clamp(27px,2.7vw,42px)/1 var(--t);letter-spacing:-.02em;text-wrap:balance}h2 a{color:inherit;text-decoration:none}
+.cuerpo p{margin:0;text-wrap:pretty}.datos{font-weight:800;font-size:15px}
+.pie{margin-top:auto;display:grid;gap:10px;padding-top:6px}
+.jugar{display:flex;align-items:center;justify-content:center;min-height:54px;border-radius:12px;background:var(--x);color:var(--c);text-decoration:none;font:400 21px/1 var(--t)}
+.jugar:hover{filter:brightness(1.15)}
+.votos{display:grid;grid-template-columns:repeat(3,1fr);border:2.5px solid var(--x);border-radius:12px;overflow:hidden}
+.votos button{border:0;background:none;min-height:46px;font-weight:800;padding:0 4px}.votos button+button{border-left:2.5px solid var(--x)}
+.votos button[aria-pressed=true]{background:var(--x);color:var(--c)}.votos button:hover:not([aria-pressed=true]){background:color-mix(in srgb,var(--x) 14%,transparent)}
+.votos button:focus-visible{outline-offset:-6px}
+.nota{width:100%;min-height:46px;border:0;border-bottom:2.5px solid var(--x);background:color-mix(in srgb,var(--x) 9%,transparent);border-radius:8px 8px 0 0;padding:0 12px}.nota::placeholder{color:inherit;opacity:.78}
+.vacio{grid-column:1/-1;font-size:20px}.vacio button{border:0;background:none;text-decoration:underline;text-underline-offset:4px;font-weight:800;padding:8px}
+.barra{position:fixed;inset:auto 0 0;background:var(--negro);color:#fff;display:flex;align-items:center;gap:18px;padding:12px clamp(18px,4.5vw,72px) max(12px,env(safe-area-inset-bottom));z-index:5}
+.barra output{flex:1;font-weight:800}.barra button{border:0;border-radius:12px;background:#fff;color:var(--negro);font-weight:800;min-height:48px;padding:0 20px}.barra button:disabled{opacity:.45;cursor:default}
+.barra :focus-visible{outline-color:#fff}
+dialog{border:0;border-radius:16px;padding:24px;width:min(560px,92vw);color:inherit}dialog::backdrop{background:rgba(16,19,28,.6)}dialog h2{font-size:26px}dialog textarea{width:100%;height:220px;margin:14px 0;font:500 15px/1.5 Schibsted,sans-serif;padding:12px;border:2px solid var(--negro);border-radius:10px}dialog button{border:0;background:var(--negro);color:#fff;border-radius:10px;min-height:46px;padding:0 18px;font-weight:800}
+@media (max-width:560px){.barra output{font-size:15px}.barra button{padding:0 14px}.cuerpo{padding:16px 16px 18px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="cab">
+  <h1>Laboratorio de juegos</h1>
+  <p>Ideas a medio hacer, listas para probar. Juega una partida, vota si merece seguir y copia tus votos al final.</p>
+  <div class="filtros">
+    <fieldset id="fp"><legend>¿Cuántas personas?</legend></fieldset>
+    <fieldset id="ft"><legend>Tipo</legend></fieldset>
+  </div>
+</header>
+<main id="lista" aria-live="polite"></main>
+<div class="barra"><output id="cuenta"></output><button type="button" id="copiar">Copiar mis votos</button></div>
+<dialog id="manual"><h2>Copia este texto</h2><textarea readonly aria-label="Resumen de tus votos"></textarea><button type="button">Cerrar</button></dialog>
+<script type="module">
+const CLAVE = 'laboratorio:votos', OPC = [['seguir', 'Seguir'], ['quizas', 'Quizás'], ['descartar', 'Descartar']];
+const $ = id => document.getElementById(id), el = (t, p = {}, ...h) => { const n = document.createElement(t); for (const k in p) k in n ? (n[k] = p[k]) : n.setAttribute(k, p[k]); n.append(...h.filter(Boolean)); return n; };
+let votos = {}; try { votos = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch { /* sin almacenamiento */ }
+const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(votos)); } catch { /* sin almacenamiento */ } cuenta(); };
+// El texto usa la tinta del juego o blanco, lo que mejor se lea sobre su color
+const luz = h => { const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+let juegos = [], personas = 0, tipo = '';
+function filtro(caja, opciones, pon) { for (const [v, t] of opciones) { const b = el('button', { type: 'button', className: 'f', textContent: t, ariaPressed: String(v === opciones[0][0]) }); b.addEventListener('click', () => { for (const o of caja.querySelectorAll('button')) o.ariaPressed = String(o === b); pon(v); pinta(); }); caja.append(b); } }
+filtro($('fp'), [[0, 'Da igual'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8']], v => { personas = v; });
+filtro($('ft'), [['', 'Todos'], ['competitivo', 'Competitivo'], ['cooperativo', 'Cooperativo']], v => { tipo = v; });
+
+function ficha(j) {
+  const v = (votos[j.id] ??= { voto: '', nota: '' }), url = encodeURIComponent(j.id) + '/', tinta = contraste(j.colores[1], j.colores[0]) >= contraste('#ffffff', j.colores[0]) ? j.colores[1] : '#ffffff';
+  const foto = el('a', { className: 'foto', href: url, tabIndex: -1, ariaHidden: 'true' }, el('img', { src: `img/${encodeURIComponent(j.id)}.jpg`, alt: '', loading: 'lazy', width: 960, height: 600 }));
+  foto.firstChild.addEventListener('error', e => e.target.remove());
+  const sello = () => { foto.querySelector('.sello')?.remove(); const o = OPC.find(o => o[0] === v.voto); if (o) { const s = el('span', { className: 'sello', textContent: o[1] }); s.dataset.v = v.voto; foto.append(s); } }; sello();
+  const grupo = el('div', { className: 'votos', role: 'group', ariaLabel: `Tu voto para ${j.titulo}` });
+  for (const [k, t] of OPC) { const b = el('button', { type: 'button', textContent: t, ariaPressed: String(v.voto === k) }); b.addEventListener('click', () => { v.voto = v.voto === k ? '' : k; for (const o of grupo.children) o.ariaPressed = String(o === b && !!v.voto); sello(); guarda(); }); grupo.append(b); }
+  const nota = el('input', { className: 'nota', maxLength: 160, value: v.nota || '', placeholder: 'Qué te gustó, qué no', ariaLabel: `Nota sobre ${j.titulo}` }); nota.addEventListener('input', () => { v.nota = nota.value; guarda(); });
+  const art = el('article', { className: 'j' }, foto, el('div', { className: 'cuerpo' }, el('h2', {}, el('a', { href: url, textContent: j.titulo })), el('p', { textContent: j.frase }), el('p', { className: 'datos', textContent: `De ${j.min} a ${j.max} personas. ${j.controles}.` + (j.tipo === 'cooperativo' ? ' Cooperativo.' : '') }), el('div', { className: 'pie' }, el('a', { className: 'jugar', href: url, textContent: 'Jugar', ariaLabel: `Jugar a ${j.titulo}` }), grupo, nota)));
+  art.style.setProperty('--c', j.colores[0]); art.style.setProperty('--x', tinta); return art;
+}
+function pinta() {
+  const l = juegos.filter(j => (!personas || (j.min <= personas && personas <= j.max)) && (!tipo || j.tipo === tipo)); if (l.length) return $('lista').replaceChildren(...l.map(ficha));
+  const b = el('button', { type: 'button', textContent: 'Ver todos' }); b.addEventListener('click', () => { for (const f of ['fp', 'ft']) $(f).querySelector('button').click(); }); $('lista').replaceChildren(el('p', { className: 'vacio', textContent: 'Todavía no hay ninguno así.' }, b));
+}
+const cuenta = () => { const n = juegos.filter(j => votos[j.id]?.voto).length, notas = juegos.some(j => votos[j.id]?.nota?.trim()); $('cuenta').textContent = `${n} de ${juegos.length} votados`; $('copiar').disabled = !n && !notas; };
+function resumen() {
+  const linea = j => { const n = votos[j.id]?.nota?.trim(); return `- ${j.titulo}${n ? `: ${n}` : ''}`; }, s = [`Mis votos del laboratorio de juegos (${juegos.filter(j => votos[j.id]?.voto).length} de ${juegos.length})`];
+  for (const [k, t] of [...OPC, ['', 'Sin votar']]) { const l = juegos.filter(j => (votos[j.id]?.voto || '') === k); if (l.length) s.push('', t.toUpperCase(), ...l.map(linea)); } return s.join('\n');
+}
+$('copiar').addEventListener('click', async () => { const t = resumen(); try { await navigator.clipboard.writeText(t); $('copiar').textContent = 'Copiado'; setTimeout(() => { $('copiar').textContent = 'Copiar mis votos'; }, 2200); } catch { const a = $('manual').querySelector('textarea'); a.value = t; $('manual').showModal(); a.select(); } });
+$('manual').querySelector('button').addEventListener('click', () => $('manual').close());
+try { juegos = (await (await fetch('lista.json')).json()).juegos.filter(j => j.listo === true); pinta(); cuenta(); } catch { $('lista').replaceChildren(el('p', { className: 'vacio', textContent: 'No se pudo cargar la lista. Recarga la página.' })); }
+</script>
+</body>
+</html>
