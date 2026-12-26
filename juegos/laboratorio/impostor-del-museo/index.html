@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Impostor del museo</title>
+<meta name="description" content="Finge ser un visitante cualquiera y roba cuadros sin que otro jugador te señale.">
+<link rel="stylesheet" href="../kit/kit.css">
+<script src="../vendor/peerjs.min.js" defer></script>
+<style>.k-boton{color:var(--sobre);text-shadow:-2px 0 var(--tinta),2px 0 var(--tinta),0 -2px var(--tinta),0 2px var(--tinta),1px 1px var(--tinta),-1px -1px var(--tinta)}</style>
+</head>
+<body>
+<script type="module">
+import { arrancar } from '../kit/kit.js';
+import def from './game.js';
+arrancar(def);
+</script>
+</body>
+</html>
