@@ -33,6 +33,7 @@ Sitio estático, sin compilación ni servidor propio. Se publica tal cual en Git
 - `js/waves.js`: la altura del agua. Una sola tabla de olas alimenta la física y genera el GLSL del shader.
 - `js/physics.js`: conducción, derrape, saltos, muros, choques y rescate.
 - `js/race.js`: el árbitro. Corre en el navegador del anfitrión, valida todo lo que llega y decide vueltas, objetos y golpes.
+- `js/valid.js`: revisa en el invitado todo lo que manda el anfitrión.
 - `js/ai.js`: los bots, que siguen la trazada con distinto nivel.
 - `js/net.js`: WebRTC con PeerJS. Si se va el anfitrión, otra persona toma la sala y empieza una carrera nueva.
 - `js/house.js`, `water.js`, `boats.js`, `fx.js`, `scene.js`: lo que se ve, todo modelado con código.

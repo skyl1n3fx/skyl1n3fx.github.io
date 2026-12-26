@@ -1,6 +1,7 @@
 // Red de navegador a navegador con PeerJS. El intermediario solo presenta a los jugadores;
 // los datos de la partida van directos por WebRTC hasta quien hace de anfitrión.
-import { Race } from './race.js';
+import { Race, theTrack } from './race.js';
+import { cleanHost } from './valid.js';
 const PREFIX = 'tina-turbo-v1-', PUBLIC = 12;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), n => ABC[n % ABC.length]).join('');
@@ -30,7 +31,7 @@ export function ticker(ms, fn) {
 // Una sesión ofrece siempre lo mismo: send(msg), onmsg, onclose, close(), host, code, count()
 export function localSession(name, opts = {}) {
   const s = { host: true, code: opts.code || null, online: !!opts.peer, onmsg: () => {}, onclose: () => {} };
-  const links = new Map(); let me = null, last = performance.now(); const early = [];
+  const links = new Map(), hall = new Set(); let me = null, last = performance.now(); const early = [];
   const match = s.match = new Race({ lobby: !!opts.lobby, laps: opts.laps, send: (id, m) => {
     if (id === null || id === me || me === null) me === null ? early.push([id, m]) : s.onmsg(m);
     if (id === null) for (const c of links.values()) { if (c.open && !(m.t === 'w' && c.dataChannel?.bufferedAmount > 60000)) c.send(m); } else links.get(id)?.send(m);
@@ -49,16 +50,17 @@ export function localSession(name, opts = {}) {
     peer.on('error', () => {}); // un fallo con un invitado no debe tumbar la sala
     peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => !peer.destroyed && peer.reconnect(), 2000); });
     peer.on('connection', c => {
-      let id = null;
+      let id = null; if (hall.size >= 16) return c.close(); // quien se conecta y no se presenta no ocupa sitio
+      hall.add(c); const out = () => { clearTimeout(late); hall.delete(c); }, late = setTimeout(() => { out(); c.close(); }, 15000);
       c.on('data', m => {
         c.seen = performance.now();
         if (id !== null) return match.recv(id, m);
-        if (m?.t !== 'join') return;
+        if (m?.t !== 'join' || !hall.has(c)) return; out();
         // Se registra el enlace antes de entrar para que reciba su propia bienvenida
         const next = match.nextId; links.set(next, c); id = match.join(m.name, m.c);
         if (id === null) { links.delete(next); c.send({ t: 'full' }); setTimeout(() => c.close(), 500); }
       });
-      c.on('close', () => id !== null && drop(id)); c.on('error', () => id !== null && drop(id));
+      const gone = () => { out(); if (id !== null) drop(id); }; c.on('close', gone); c.on('error', gone);
     });
   }
   const bye = () => opts.peer?.destroy(); addEventListener('pagehide', bye); // avisa a los invitados al cerrar la pestaña
@@ -75,8 +77,9 @@ async function joinRoom(id, code, name, char) {
     const lost = () => { if (s) { stop(); const f = s.onclose; s.onclose = s.onmsg = () => {}; peer.destroy(); f(); } else fail('timeout'); };
     peer.on('error', e => { if (!s) fail(e.type === 'peer-unavailable' ? 'nadie' : 'sin-red'); });
     c.on('open', () => c.send({ t: 'join', name, c: char }));
-    c.on('data', m => {
-      seen = performance.now();
+    const nBoxes = theTrack().boxes.length;
+    c.on('data', raw => {
+      seen = performance.now(); const m = cleanHost(raw, nBoxes); if (!m) return;
       if (s) return s.started ? s.onmsg(m) : early.push(m);
       if (m?.t === 'full') return fail('llena');
       if (m?.t !== 'hi') return early.push(m);
@@ -94,7 +97,7 @@ async function enter(id, code, name, c, lobby = false) {
   let why;
   for (let i = 0; i < 3; i++) {
     try { return localSession(name, { peer: await openPeer(id), code, c, lobby }); } catch (e) { if (e.message !== 'ocupado') throw e; }
-    try { return await joinRoom(id, code, name, c); } catch (e) { why = e; if (e.message === 'llena' || e.message === 'sin-red') throw e; }
+    try { return await joinRoom(id, code, name, c); } catch (e) { why = e; if (e.message === 'llena' || e.message === 'sin-red' || (!code && e.message === 'timeout')) throw e; }
     await wait(600 + Math.random() * 900);
   }
   throw why;
