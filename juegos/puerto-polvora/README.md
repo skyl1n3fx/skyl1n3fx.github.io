@@ -8,7 +8,7 @@ Shooter 3D multijugador que corre entero en el navegador. Un puerto de cerros co
 - **Crear sala**: partida privada con un código de 5 letras y un enlace para invitar. Mientras esperas practicas con bots; al llegar el primer invitado empieza una ronda nueva.
 - **Solo con bots**: sin conexión con nadie, y la pausa detiene la partida.
 - **Bots**: tranquilos, con oficio, bravos o leyenda, y de 0 a 11. Vale para tus partidas a solas y las salas que abras.
-- **Mapa**: Puerto, Varadero, Salitrera, Glaciar, Combate Naval de Iquique, Puente Alto o Palafitos; o todos por turnos, uno por ronda. La partida pública siempre rota.
+- **Mapa**: Puerto, Varadero, Salitrera, Glaciar, Combate Naval de Iquique, Puente Alto, Palafitos o La Mina; o todos por turnos, uno por ronda. La partida pública siempre rota.
 - Caben hasta 12 personas por sala. Arriba se ve cuántas hay y la demora de tu conexión.
 
 La primera partida trae un tutorial de siete pasos que no interrumpe. Al final de cada ronda hay resumen, apodo, récord propio y revancha inmediata si todos la piden.
@@ -68,7 +68,10 @@ node test/net.e2e.cjs  # dos navegadores contra ese servidor (necesita playwrigh
 node test/shots.cjs    # capturas en shots/
 node test/armas.cjs pc # capturas de las armas nuevas (también bajo, vertical y apaisado)
 node test/ttk.js       # tiempo para matar de cada arma
+node test/mapas.cjs 7  # capturas de un mapa, o de todos sin número
 ```
+
+Para añadir un mapa: suma una entrada al final de `MAPS` y, si trae decorado propio, engánchalo por nombre en `OWN` (`js/themes.js`). Su tema puede definir materiales (`mats`) y el recorrido de la cámara del menú (`tour`).
 
 | Archivo | Contenido |
 | --- | --- |
@@ -76,6 +79,7 @@ node test/ttk.js       # tiempo para matar de cada arma
 | `js/maps.js` | piezas y los demás mapas |
 | `js/themes.js` | cielo, luz y decorado de cada mapa |
 | `js/maps-chiloe.js`, `js/themes-chiloe.js` | Palafitos: trazado y decorado |
+| `js/maps-mina.js`, `js/themes-mina.js` | La Mina: excavación, roca y luz de faroles precalculada |
 | `js/match.js` | reglas, daño, reapariciones y bots |
 | `js/weapons.js` | armas e impactos |
 | `js/arsenal.js` | arpón, corvo y granadas: trayectorias, arbitraje y bots |
