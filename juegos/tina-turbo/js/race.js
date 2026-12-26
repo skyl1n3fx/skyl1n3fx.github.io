@@ -1,6 +1,6 @@
 // Árbitro de la carrera. Corre en el navegador del anfitrión: vueltas, posiciones, objetos, golpes y bots.
 import { Track, LAPS, clamp } from './track.js';
-import { newBoat, step, hit, give, rescue, bump, VBOOST } from './physics.js';
+import { newBoat, step, hit, give, rescue, bump, wake, VBOOST } from './physics.js';
 import { newBrain, drive } from './ai.js';
 import { bigState, BIG } from './waves.js';
 
@@ -15,32 +15,51 @@ let shared = null; export const theTrack = () => shared || (shared = new Track()
 
 export class Race {
   // send(id, msg): id null = a todos
-  constructor({ send = () => {}, rnd = Math.random, lobby = false, laps = LAPS } = {}) {
-    this.send = send; this.rnd = rnd; this.tr = theTrack(); this.laps = laps;
+  // solo: contrarreloj, una tina sin objetos ni rivales
+  constructor({ send = () => {}, rnd = Math.random, lobby = false, laps = LAPS, solo = false } = {}) {
+    this.solo = solo; this.send = send; this.rnd = rnd; this.tr = theTrack(); this.laps = laps;
     this.ps = new Map(); this.nextId = 1; this.t = 0; this.snapAt = 0; this.no = 0; this.entId = 1;
     const cs = this.shuffle([...Array(CHARS).keys()]);
-    for (let i = 0; i < SIZE; i++) this.add(null, cs[i], true);
+    for (let i = 0; i < (solo ? 1 : SIZE); i++) this.add(null, cs[i], true);
     this.reset(lobby ? 'lobby' : 'grid');
   }
   shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   humans() { let n = 0; for (const p of this.ps.values()) if (!p.bot) n++; return n; }
 
   add(name, c, bot) { const p = { id: this.nextId++, bot }; this.ps.set(p.id, p); this.dress(p, name, c, bot); return p; }
-  dress(p, name, c, bot) { p.bot = bot; p.c = c; p.name = bot ? CHAR_NAMES[c] : cleanName(name); p.ai = bot ? newBrain(this.rnd, 0.15 + this.rnd() * 0.85) : null; p.tok = 90; p.fixAt = 0; p.meAt = 0; p.seen = this.t; }
+  dress(p, name, c, bot) { p.bot = bot; p.c = c; p.owed = null; p.name = bot ? CHAR_NAMES[c] : this.unique(cleanName(name), p); p.ai = bot ? newBrain(this.rnd, 0.15 + this.rnd() * 0.85) : null; p.tok = 90; p.fixAt = 0; p.meAt = 0; p.seen = this.t; }
+
+  unique(name, me) { // dos personas con el mismo nombre: la segunda pasa a ser «Ana 2»
+    const used = new Set([...this.ps.values()].filter(p => p !== me && (!p.bot || p.owed)).map(p => p.name.toLowerCase())); let n = name;
+    for (let k = 2; used.has(n.toLowerCase()); k++) n = name.slice(0, 13 - String(k).length).trimEnd() + ' ' + k; return n;
+  }
+  ready(p, g, prog) { p.b = newBoat(g); p.prog = prog; p.fin = 0; p.item = null; p.itemAt = 0; p.sh = 0; p.inv = 0; p.bud = 12; p.fl = 0; p.lapT = this.t; }
 
   reset(phase) {
-    this.phase = phase; this.left = phase === 'lobby' ? 0 : GRID; this.no++; this.over = 0;
-    this.boxes = this.tr.boxes.map(() => 0); this.soaps = []; this.ducks = []; this.bigs = []; this.results = [];
+    this.phase = phase; this.left = phase === 'lobby' ? 0 : this.solo ? 4.4 : GRID; this.no++; this.over = 0;
+    this.boxes = this.tr.boxes.map(() => (this.solo ? Infinity : 0)); for (const p of this.ps.values()) if (p.owed) this.dress(p, null, p.c, true); this.soaps = []; this.ducks = []; this.bigs = []; this.results = [];
     this.shuffle([...this.ps.values()]).sort((a, b) => (b.bot ? 1 : 0) - (a.bot ? 1 : 0)).forEach((p, i) => {
-      const g = this.tr.grid(i); p.b = newBoat(g); p.slot = i; p.prog = g.prog; p.fin = 0; p.item = null; p.itemAt = 0; p.sh = 0; p.inv = 0; p.bud = 12; p.fl = 0; p.lapT = 0; p.seen = this.t + GRID;
+      const g = this.tr.grid(i); this.ready(p, g, g.prog); p.slot = i; p.seen = this.t + GRID;
       if (p.ai) { p.ai.dr = 0; p.ai.cut = p.ai.cutAt = -1; p.ai.skill = clamp(p.ai.skill, 0.1, 1); }
     });
   }
 
-  join(name, c) { // la persona toma la tina de un bot, esté donde esté
-    const bots = [...this.ps.values()].filter(p => p.bot && !p.fin), any = [...this.ps.values()].filter(p => p.bot); if (!any.length) return null;
+  // Relevo: quien toma la sala sigue la carrera donde iba. A cada persona se le guarda su tina hasta que vuelva a conectarse.
+  restore(L) {
+    if (!L || L.phase !== 'race' || this.solo || L.ps.length !== SIZE) return false; const T = this.tr, host = Math.min(...L.ps.filter(o => !o.bot).map(o => o.id));
+    this.ps.clear(); this.phase = 'race'; this.t = L.t; this.t0 = Math.min(L.t0, L.t); this.no = L.no; this.left = 0; this.snapAt = 0; this.soaps = []; this.ducks = []; this.bigs = []; this.boxes = T.boxes.map(() => 0);
+    for (const o of L.ps) {
+      const p = { id: o.id, bot: true }; this.ps.set(p.id, p); this.dress(p, null, o.c, true); if (!o.bot && o.id !== host) { p.name = o.name; p.owed = { name: o.name, until: this.t + 25 }; }
+      const [x, y, z, yaw, vx, vy, vz] = o.b, l = T.locate(x, z, null, {}), s = l.s, g = T.wrap(s - T.start), prog = clamp(o.prog + T.delta(T.wrap(o.prog), g), -60, this.laps * T.len + 60);
+      this.ready(p, { x, y, z, yaw, s }, prog); Object.assign(p.b, { vx, vy, vz }); if (l.m < -2) rescue(p.b); p.slot = o.slot; p.top = Math.floor(prog / T.len); p.fin = o.fin; p.item = o.item || null; p.seen = this.t;
+    }
+    this.nextId = Math.max(...this.ps.keys()) + 1; this.results = this.order().filter(p => p.fin).map(p => ({ id: p.id, time: p.fin })); this.over = this.results.length ? this.t + GRACE : 0; return true;
+  }
+
+  join(name, c, was) { // la persona toma la tina de un bot, esté donde esté; tras un relevo, la suya
+    const mine = this.ps.get(was), back = mine?.owed && mine.owed.name === cleanName(name) && this.t < mine.owed.until ? mine : null, open = [...this.ps.values()].filter(p => p.bot && !(p.owed && this.t < p.owed.until)), bots = back ? [back] : open.filter(p => !p.fin), any = [...this.ps.values()].filter(p => p.bot); if (!any.length) return null;
     const pool = (bots.length ? bots : any).sort((a, b) => b.prog - a.prog), old = pool[Math.floor(pool.length / 2)];
-    this.ps.delete(old.id); old.id = this.nextId++; this.ps.set(old.id, old);
+    for (const r of this.results) if (r.id === old.id) r.id = this.nextId; this.ps.delete(old.id); old.id = this.nextId++; this.ps.set(old.id, old);
     this.dress(old, name, cleanChar(c), false); this.dedupe(old); old.bud = 20;
     this.send(old.id, { t: 'hi', id: old.id, laps: this.laps, ...this.full(), b: this.pack(old) });
     this.send(null, { t: 'roster', r: this.roster() });
@@ -76,6 +95,7 @@ export class Race {
     else if (m.t === 'me') { if (this.t < p.meAt) return; p.meAt = this.t + 0.8; p.c = cleanChar(m.c); this.dedupe(p); this.send(null, { t: 'roster', r: this.roster() }); }
     else if (m.t === 'horn') { if (this.t < (p.hornAt || 0)) return; p.hornAt = this.t + 0.5; this.send(null, { t: 'horn', id }); }
   }
+  again() { if (!this.solo) return; this.reset('grid'); this.send(null, { t: 'phase', ...this.full() }); }
   begin() { if (this.phase === 'lobby') { this.reset('grid'); this.send(null, { t: 'phase', ...this.full() }); } }
 
   moved(p, s) { // avance por la curva: base de vueltas y posiciones
@@ -102,20 +122,20 @@ export class Race {
     } else if (this.phase === 'end' && this.left <= 0) { this.reset('grid'); this.send(null, { t: 'phase', ...this.full() }); }
     const race = this.phase === 'race' || this.phase === 'end';
     this.bigs = this.bigs.filter(w => bigState(w, this.t, T.len));
-    const ord = this.order();
+    const ord = this.order(), all = race ? [...this.ps.values()].map(p => p.b) : null;
     if (race) {
       const lead = ord.find(p => !p.bot) || ord[0];
       // Si alguien deja de responder (pestaña oculta, red cortada), un piloto automático lleva su tina hasta que vuelva
       for (const p of this.ps.values()) if (p.bot || this.t - p.seen > 3) {
         const b = p.b, i = drive(p.ai || (p.auto ||= newBrain(this.rnd, 0.4)), b, T, this.t, this.soaps, this.rnd, lead.prog - p.prog); this.tow(p);
-        const s0 = b.s; step(b, i, dt, T, this.t, this.bigs);
+        const s0 = b.s; wake(b, all, dt); step(b, i, dt, T, this.t, this.bigs);
         for (const q of this.ps.values()) if (q !== p) bump(b, q.b);
         const s1 = T.locate(b.x, b.z, b.s, tmp).s; b.s = s0; this.moved(p, s1); b.ev.length = 0;
         p.fl = (b.drift ? 1 : 0) | (b.boost > 0 ? 2 : 0) | (b.spin > 0 ? 8 : 0) | (b.resc > 0 ? 32 : 0) | (b.drift ? Math.min(3, b.ch > 2.9 ? 3 : b.ch > 1.7 ? 2 : b.ch > .75 ? 1 : 0) << 6 : 0) | (b.drift > 0 ? 256 : 0);
         if (p.item && this.t > p.itemAt && this.phase === 'race' && !p.fin) this.botUse(p, ord);
       }
       this.pickups(ord); this.entities(dt);
-      if (this.phase === 'race' && this.over && (this.t > this.over || [...this.ps.values()].every(p => p.fin || p.bot) && this.t > this.over - GRACE + 4 && this.humans() || this.results.length === SIZE)) {
+      if (this.phase === 'race' && this.over && (this.t > this.over || [...this.ps.values()].every(p => p.fin || p.bot) && this.t > this.over - GRACE + 4 && this.humans() || this.results.length === this.ps.size)) {
         for (const p of ord) if (!p.fin) this.results.push({ id: p.id, time: p.bot ? r2(Math.max(this.results.at(-1)?.time || 0, this.t - this.t0) + (this.laps * this.tr.len - p.prog) / 27) : null }); // a los bots se les calcula la llegada
         this.phase = 'end'; this.left = END; this.send(null, { t: 'phase', ...this.full() });
       }
@@ -134,12 +154,14 @@ export class Race {
       const x = T.boxes[i];
       for (const p of this.ps.values()) if ((p.b.x - x.x) ** 2 + (p.b.z - x.z) ** 2 < 6.8 && p.b.y < x.y + 4 && !(p.b.resc > 0)) {
         this.boxes[i] = this.t + 5; let it = null;
-        if (!p.item && !p.fin) { it = p.item = this.roll(ord.indexOf(p)); p.itemAt = this.t + 0.9 + (p.bot ? 0.5 + this.rnd() * 4 : 0); }
+        if (!p.item && !p.fin) { it = p.item = this.roll(ord.indexOf(p), ord[0].prog - p.prog); p.itemAt = this.t + 0.9 + (p.bot ? 0.5 + this.rnd() * 4 : 0); }
         this.send(null, { t: 'box', i, on: 0, id: p.id, it }); break;
       }
     }
   }
-  roll(pos) {
+  // Los objetos fuertes son para quien va lejos de verdad: ir último pegado al grupo no regala una ola
+  roll(pos, gap = 60) {
+    if (gap > 130 && pos > 2) pos = 6; else if (gap < 28 && pos > 2) pos = 2;
     const w = pos === 0 ? { jabon: 5, burbuja: 5 } : pos < 3 ? { pato: 3, jabon: 3, burbuja: 2.5, destapador: 2.5 } : pos < 6 ? { pato: 4, jabon: 1.5, burbuja: 1.5, destapador: 4, ola: 1.5 } : { pato: 3, destapador: 3, ola: 4.5, burbuja: .5 };
     let sum = 0; for (const k in w) sum += w[k]; let r = this.rnd() * sum; for (const k in w) if ((r -= w[k]) <= 0) return k; return 'jabon';
   }

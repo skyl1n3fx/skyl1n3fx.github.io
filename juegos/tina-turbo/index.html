@@ -16,7 +16,7 @@
 
 <div id="hud" hidden>
   <div id="puesto"><span id="p-num">1</span><span id="p-ord">º</span></div>
-  <div id="datos"><b id="vuelta">Vuelta 1 de 3</b><span id="crono">0:00.0</span></div>
+  <div id="datos"><b id="vuelta">Vuelta 1 de 3</b><span id="crono">0:00.0</span><span id="delta"></span></div>
   <ol id="tabla"></ol>
   <button id="objeto" type="button" aria-label="Usar objeto"><img id="o-img" alt="" hidden><kbd>E</kbd></button>
   <p id="o-nom"></p>
@@ -48,7 +48,7 @@
       <label class="campo">Tu nombre <input id="nombre" maxlength="14" autocomplete="off" spellcheck="false"></label>
       <button id="jugar" class="b rojo grande" type="button">Jugar ahora</button>
       <div class="fila"><button id="crear" class="b azul" type="button">Crear sala</button><button id="v-codigo" class="b azul" type="button">Entrar con código</button></div>
-      <button id="solo" class="b claro" type="button">Solo con bots</button>
+      <div class="fila"><button id="solo" class="b claro" type="button">Solo con bots</button><button id="reloj" class="b claro" type="button">Contrarreloj</button></div>
       <nav><button id="v-ayuda" class="enlace" type="button">Cómo se juega</button><button id="v-ajustes" class="enlace" type="button">Ajustes</button></nav>
     </div>
     <form data-v="codigo" hidden>
@@ -62,8 +62,10 @@
       <p>Tres vueltas. Gana quien cruce primero bajo la toalla de meta.</p>
       <dl id="ay-teclas"></dl>
       <p><b>Derrape.</b> Mantenlo apretado en la curva: la espuma pasa a amarilla, naranja y roja. Al soltar, turbo.</p>
+      <p><b>Rebufo.</b> Pégate a la estela de otra tina: cuando el viento se llena, sales disparado.</p>
       <p><b>Salida.</b> <span id="ay-sal"></span></p>
       <p><b>Atajos.</b> Hay tres, estrechos y a contracorriente.</p>
+      <p><b>Contrarreloj.</b> Sin rivales ni objetos: solo tú contra el fantasma de tu mejor carrera.</p>
       <ul id="ay-obj"></ul>
       <button class="enlace volver" type="button">Volver</button>
     </div>
@@ -72,7 +74,7 @@
       <label class="campo">Efectos <input id="a-fx" type="range" min="0" max="1" step=".05"></label>
       <label class="campo">Música <input id="a-mus" type="range" min="0" max="1" step=".05"></label>
       <label class="campo">Conducir con <select id="a-modo"><option value="teclado">Teclado</option><option value="raton">Ratón: apunta para girar</option></select></label>
-      <label class="campo">Calidad <select id="a-cal"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Baja, sin sombras</option></select></label>
+      <label class="campo">Calidad <select id="a-cal"><option value="auto">Automática</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Ligera, sin sombras</option></select> <small id="a-niv"></small></label>
       <label class="campo casilla"><input id="a-mov" type="checkbox"> Reducir sacudidas de cámara</label>
       <button class="enlace volver" type="button">Volver</button>
     </div>
@@ -81,11 +83,11 @@
 </main>
 
 <section id="pausa" hidden>
-  <div class="hoja"><h2>Pausa</h2><p id="pa-txt"></p><button id="seguir" class="b rojo grande" type="button">Seguir</button><button id="pa-copiar" class="b azul" type="button" hidden>Copiar enlace de la sala</button><button id="pa-ajustes" class="b claro" type="button">Ajustes</button><button id="salir" class="b claro" type="button">Salir al menú</button><dl id="pa-teclas"></dl></div>
+  <div class="hoja"><h2>Pausa</h2><p id="pa-txt"></p><button id="seguir" class="b rojo grande" type="button">Seguir</button><button id="pa-otra" class="b azul" type="button" hidden>Volver a empezar</button><button id="pa-copiar" class="b azul" type="button" hidden>Copiar enlace de la sala</button><button id="pa-ajustes" class="b claro" type="button">Ajustes</button><button id="salir" class="b claro" type="button">Salir al menú</button><dl id="pa-teclas"></dl></div>
 </section>
 
 <section id="final" hidden>
-  <p id="f-kao"></p><h2 id="f-tit"></h2><p id="f-sub"></p><ol id="f-lista"></ol><p id="f-sig"></p><button id="f-salir" class="b claro" type="button">Salir al menú</button>
+  <p id="f-kao"></p><h2 id="f-tit"></h2><p id="f-sub"></p><ol id="f-lista"></ol><p id="f-sig"></p><button id="f-otra" class="b rojo" type="button">Otra vez</button><button id="f-salir" class="b claro" type="button">Salir al menú</button>
 </section>
 
 <div id="cortina" class="cerrada"><div></div><div></div><p id="cargando">Llenando la tina</p></div>

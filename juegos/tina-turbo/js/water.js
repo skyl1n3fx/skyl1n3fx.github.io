@@ -46,8 +46,7 @@ export class Water {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .7, wFoam);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix*vec4(wN.x,0.,wN.y,0.)).xyz*(-1.5)*(1.0-wFoam));');
     };
-    const add = (p, closed, cut) => { const o = new T.Mesh(this.ribbon(p, closed, cut), mat); o.receiveShadow = true; o.frustumCulled = false; o.renderOrder = cut ? 1 : 0; scene.add(o); return o; };
-    this.meshes = [];
+    this.meshes = []; const add = (p, closed, cut) => { const o = new T.Mesh(this.ribbon(p, closed, cut), mat); o.receiveShadow = true; o.frustumCulled = false; o.renderOrder = cut ? 1 : 0; o.name = 'w' + this.meshes.length; scene.add(o); return o; };
     const n = tr.n, CH = 8; for (let c = 0; c < CH; c++) { const a = Math.floor(c * n / CH), b = Math.floor((c + 1) * n / CH), pts = []; for (let i = a; i <= b; i++) { const q = tr.p[i % n]; pts.push(i >= n ? { ...q, s: q.s + tr.len } : q); } const o = add(pts, true, false); o.frustumCulled = true; o.geometry.computeBoundingSphere(); o.geometry.boundingSphere.radius += 5; this.meshes.push(o); }
     for (const c of tr.cuts) this.meshes.push(add(c.p, false, true));
   }
