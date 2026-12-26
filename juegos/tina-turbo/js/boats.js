@@ -1,6 +1,6 @@
 // Tinas y corredores. Cada personaje son dos mallas (cuerpo+tina y cabeza) con color por vértice.
 import * as T from 'three';
-import { Builder, sph, cyl, cone, tor, lathe, rbox, tube, vmat } from './kit.js';
+import { Builder, levels, sph, cyl, cone, tor, lathe, rbox, tube, vmat } from './kit.js';
 import { tubShell, duck } from './house.js';
 const PI = Math.PI, W = 0xfffdf6, INK = 0x1c1d26, GOLD = 0xe8b04a;
 // tina, faja, motor, color de identidad (minimapa y nombres)
@@ -46,7 +46,7 @@ function driver(c, B, H) { // B cuerpo, H cabeza (origen en el cuello)
 
 const geos = [], mat = {};
 function parts(c) {
-  if (geos[c]) return geos[c]; const L = LOOK[c], B = new Builder(), H = new Builder();
+  if (geos[c]) return geos[c]; const L = LOOK[c], B = new Builder(true, .12), H = new Builder(true, .1);
   tubShell(B, 3.3, 1.86, 1.08, L.tub, W, W, 28);
   for (let k = 0; k < 30; k++) { const a = k / 30 * PI * 2, e = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** .82; if (k % 2) B.add(sph(8, 6), L.band, e * .9, .56 + Math.max(0, -Math.sin(a)) ** 2 * .22, Math.sin(a) * 1.6, null, .085); }
   let s = c * 97 + 3; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 34; i++) { const a = r() * 6.28, d = Math.sqrt(r()); B.add(sph(8, 6), r() < .8 ? 0xffffff : 0xe2f6f6, Math.cos(a) * d * .62, .86 + r() * .16, Math.sin(a) * d * 1.18 + .02, null, .13 + r() * .16); }
@@ -60,12 +60,16 @@ function parts(c) {
 export class BoatView {
   constructor(scene, c) {
     mat.m ||= vmat({ roughness: .2, envMapIntensity: .85 }); this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt);
-    this.body = new T.Mesh(undefined, mat.m); this.head = new T.Mesh(undefined, mat.m); this.head.position.set(0, 1.45, -.42); this.body.castShadow = this.head.castShadow = true; this.body.receiveShadow = true; this.tilt.add(this.body, this.head);
+    this.body = levels(new T.Mesh(undefined, mat.m)); this.head = levels(new T.Mesh(undefined, mat.m)); this.head.position.set(0, 1.45, -.42); this.body.castShadow = this.head.castShadow = true; this.body.receiveShadow = true; this.tilt.add(this.body, this.head);
     mat.bub ||= new T.MeshPhysicalMaterial({ color: 0xdffcff, transparent: true, opacity: .3, roughness: .04, metalness: 0, envMapIntensity: 2.2, iridescence: 1, iridescenceIOR: 1.5, depthWrite: false }); mat.sg ||= new T.SphereGeometry(2.45, 28, 20);
     this.bub = new T.Mesh(mat.sg, mat.bub); this.bub.position.y = 1.1; this.bub.visible = false; this.root.add(this.bub);
     this.sq = 0; this.sv = 0; this.roll = 0; this.pit = 0; this.hy = 0; this.shT = 0; this.dress(c); if (scene) scene.add(this.root);
   }
   dress(c) { if (this.c === c) return; this.c = c; const g = parts(c); this.body.geometry = g[0]; this.head.geometry = g[1]; }
+  ghost() { // el fantasma del contrarreloj: la misma tina, de agua y espuma
+    mat.gh ||= new T.MeshStandardMaterial({ vertexColors: true, color: 0xbfeeff, emissive: 0x8fdcf0, emissiveIntensity: .35, roughness: .3, transparent: true, opacity: .55 }); this.body.material = this.head.material = mat.gh; this.body.castShadow = this.head.castShadow = this.body.receiveShadow = false; this.body.renderOrder = this.head.renderOrder = 4; return this;
+  }
+  detail(low) { this.body.low = this.head.low = low; }
   squash(v) { this.sv -= v; }
   // s: {x,y,z,yaw,wr,spin,drift,pit,rol,air,shield}
   update(s, dt, t) {
@@ -80,7 +84,7 @@ export class BoatView {
 
 // Objetos: mallas para la pista y para el icono del jabonera del HUD
 export function itemGeo(k) {
-  const B = new Builder();
+  const B = new Builder(false, .2);
   if (k === 'pato') { duck(B, 0, -.75, 0, 0, .85); B.add(cyl(.05, .05, .7, 8), 0x4a5560, 0, 1.3, .1); B.add(sph(10, 8), 0xd8412f, 0, 1.68, .1, null, .13); B.add(rbox(.5, .4, .4, .12), 0xd8412f, 0, .0, -1.15); }
   if (k === 'jabon') { B.add(rbox(1.9, .72, 1.25, .34, 5), 0xf7a7a0, 0, 0, 0); B.add(rbox(1.2, .1, .62, .05, 2), 0xfcd2cc, 0, .36, 0); B.add(rbox(1.5, .06, .9, .05, 2), 0xe8655f, 0, .325, 0); for (const [x, y, z, r] of [[.7, .4, .4, .22], [.95, .25, .2, .16], [-.8, .35, -.4, .2], [.5, .5, .55, .13], [-.95, .1, .3, .14]]) B.add(sph(12, 8), 0xffffff, x, y, z, null, r); }
   if (k === 'destapador') { B.add(lathe([[.2, .75], [.55, .62], [.85, .2], [1, -.25], [.94, -.3], [.8, .1], [.4, .5], [0, .55]], 28), 0xd8412f, 0, -.35, 0); B.add(cyl(.12, .12, 1.7, 12), 0xd9a066, 0, 1.15, 0); B.add(sph(12, 8), 0xd9a066, 0, 2, 0, null, .17); }

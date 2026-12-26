@@ -1,6 +1,6 @@
 // La casa de muñecas inundada: cauce de porcelana, cuartos, muebles gigantes y jardín. Todo fundido en pocas mallas.
 import * as T from 'three';
-import { Builder, sph, cyl, cone, tor, lathe, rbox, tube, vmat, azulejo, checker, hexTile, wallpaper, wood, canvasTex, drawAzulejo } from './kit.js';
+import { Builder, levels, fusedMat, sph, cyl, cone, tor, lathe, rbox, tube, vmat, azulejo, checker, hexTile, wallpaper, wood, canvasTex, drawAzulejo } from './kit.js';
 import { SUNGLSL } from './water.js';
 const PI = Math.PI, W = 0xfdfaf2, GOLD = 0xe2a93b, COB = 0x2458a8, RED = 0xd8412f, BUT = 0xf6cf5a, MINT = 0x9fd8c4, PINK = 0xf3a6a0, STEEL = 0xc9d3d8;
 export const PODIUM = { x: -86, z: 26, y: -2.2 };
@@ -8,15 +8,15 @@ let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), r
 
 export function buildHouse(scene, tr, tex, U) {
   const free = (x, z, r) => { if (Math.hypot(x - PODIUM.x, z - PODIUM.z) < 17 + r) return false; const L = tr.locate(x, z); if (L.m > -r - 2.2) return false; for (const c of tr.cuts) for (const q of c.p) if ((q.x - x) ** 2 + (q.z - z) ** 2 < (r + q.w + 2) ** 2) return false; return !occ.some(o => Math.hypot(o[0] - x, o[1] - z) < o[2] + r); }, occ = free.occ = [];
-  const enamel = vmat({ roughness: .16, envMapIntensity: .9 }), matte = vmat({ roughness: .75 }), metal = vmat({ roughness: .22, metalness: .85, envMapIntensity: 1.2 });
-  const bufs = { enamel: new Builder(), matte: new Builder(), metal: new Builder() }, E = bufs.enamel, M = bufs.matte, X = bufs.metal;
-  trough(scene, tr, enamel); shells(scene); floors(scene, tex, U);
-  bathroom(E, M, X); stairsHall(E, M, X, scene); kitchen(E, M, X, free); garden(E, M, X, free, tr, scene); gates(scene, tr, E, M, X);
-  scene.add(E.chunks(enamel), M.chunks(matte), X.chunks(metal, 90)); sky(scene);
+  // Porcelana, madera y metal acaban en una sola malla por celda; lo que no da sombra, en otra
+  const mat = fusedMat(), E = new Builder(true), M = new Builder(true), X = new Builder(true), all = new Builder(true), calm = new Builder(true);
+  all.fuse(trough(scene, tr), .16); calm.fuse(shells(scene), .5); floors(scene, tex, U);
+  bathroom(E, M, X); stairsHall(E, M, X, scene); kitchen(E, M, X, free); garden(E, M, X, free, tr, scene, calm); gates(scene, tr, E, M, X);
+  scene.add(all.fuse(E, .16).fuse(M, .75).fuse(X, .22, .85).chunks(mat, 56, true, true, 'a'), calm.chunks(mat, 130, false, true, 'b')); sky(scene);
 }
 
 // ---------- cauce ----------
-function trough(scene, tr, enamel) {
+function trough(scene, tr) {
   const rim = new Builder(), clad = new Builder(), L = {}, knobs = [];
   const prof = r => { const h = .95 + r * .55; return [[-.02, -1.8], [0, h - .5], [.12, h - .16], [.42, h], [.85, h + .02], [1.16, h - .16], [1.26, h - .5], [1.1, h - .8]]; };
   const pn = [[-1, 0], [-1, .1], [-.75, .65], [-.2, 1], [.25, 1], [.8, .6], [1, 0], [.8, -.6]], WHITE = new T.Color(W), BLUE = new T.Color(0x3f78c4);
@@ -39,12 +39,12 @@ function trough(scene, tr, enamel) {
   };
   sweep(tr.p, true); for (const c of tr.cuts) sweep(c.p, false);
   for (const [x, y, z] of knobs) { rim.add(cyl(1.15, 1.3, 3, 16), W, x, y - 1.2, z); rim.add(sph(18, 12), 0xf2b632, x, y + .7, z, null, 1.12); }
-  const t = azulejo(); scene.add(rim.chunks(enamel), clad.chunks(new T.MeshStandardMaterial({ map: t, roughness: .25, envMapIntensity: .7 })));
+  const t = azulejo(); scene.add(clad.chunks(new T.MeshStandardMaterial({ map: t, roughness: .25, envMapIntensity: .7 }), 90, true, true, 'c')); return rim;
 }
 
 // ---------- paredes ----------
 function shells(scene) {
-  const S = {}, B = k => S[k] || (S[k] = new Builder());
+  const S = {}, B = k => S[k] || (S[k] = new Builder(k === 'trim'));
   // eje: 'x' pared a z constante que recorre x; 'z' a x constante. mn/mp: material hacia el lado negativo/positivo. holes: [a0,a1,y0,y1]
   const wall = (ax, at, a0, a1, y0, y1, holes, mn, mp, dado) => {
     const as = [a0, a1, ...holes.flatMap(h => [h[0], h[1]])].filter(v => v >= a0 && v <= a1).sort((a, b) => a - b), ys = [y0, y1, ...(dado ? [dado] : []), ...holes.flatMap(h => [h[2], h[3]])].filter(v => v >= y0 && v <= y1).sort((a, b) => a - b), th = 1.2, P = (a, y, o) => ax === 'x' ? [a, y, at + o] : [at + o, y, a], N = s => ax === 'x' ? [0, 0, s] : [s, 0, 0];
@@ -72,11 +72,11 @@ function shells(scene) {
   wall('z', 98, -138, 14, -2, 40, [[-68, -36, -2, 32]], 'hall', kit, 14); wall('x', -138, 98, 236, -2, 40, [[132, 162, 17, 34, 1], [182, 208, 17, 34, 1]], 'fac', kit, 14); wall('z', 236, -138, 14, -2, 40, [[-90, -60, 15, 34, 1], [-40, -12, 15, 34, 1]], kit, 'fac', 14); wall('x', 14, 98, 236, -2, 40, [[148, 180, -2, 28], [196, 222, 14, 30, 1], [108, 132, 14, 30, 1]], kit, 'fac', 14);
   const rep = (t, x = 1, y = 1) => { t.repeat.set(x, y); return t; }, mk = (map, r = .8) => new T.MeshStandardMaterial({ map, roughness: r, envMapIntensity: .5 });
   const mats = {
-    azu: mk(azulejo(), .28), kazu: mk(checker('#f7f1df', '#7fc4b0', 'rgba(255,255,255,.9)', 4), .3), trim: vmat({ roughness: .5 }),
+    azu: mk(azulejo(), .28), kazu: mk(checker('#f7f1df', '#7fc4b0', 'rgba(255,255,255,.9)', 4), .3), 
     bath: mk(wallpaper('#c8ebe6', '#bbe3df', '#f8fffb')), hall: mk(wallpaper('#f8dc8c', '#f3cf72', '#e08a3c')), kit: mk(wallpaper('#fbe9cf', '#f7deba', '#e2705a')),
     fac: mk(canvasTex(256, 256, (g, S) => { g.fillStyle = '#f4b9a7'; g.fillRect(0, 0, S, S); for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(150,60,50,.22)'; g.fillRect(0, i * 32, S, 4); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(0, i * 32 + 4, S, 3); } })),
   };
-  for (const k in S) { const m = S[k].mesh(mats[k], false, true); scene.add(m); }
+  for (const k in mats) { const m = S[k].mesh(mats[k], false, true); m.name = 'p:' + k; scene.add(m); } return S.trim;
 }
 
 // ---------- suelos inundados ----------
@@ -105,17 +105,21 @@ export function duck(B, x, y, z, ry, s, body = 0xffd23a) {
   for (const d of [-1, 1]) { B.add(sph(12, 8), 0xffffff, d * .3, 1.92, 1.06, null, .17); B.add(sph(10, 8), 0x1b1b22, d * .31, 1.93, 1.17, null, .1); B.add(sph(16, 10), body, d * .85, .78, -.1, [0, d * .2, d * .3], [.22, .42, .7]); }
   B.pop();
 }
-const bottle = (B, x, y, z, s, c, cap, lab) => { B.push(x, y, z, rnd() * 6, s); B.add(memoL('bot', [[0, 0], [1, 0], [1.15, .15], [1.15, 3], [.95, 3.6], [.42, 4], [.42, 4.5], [0, 4.5]]), c); B.add(cyl(.55, .55, .8, 18), cap, 0, 4.8, 0); B.add(cyl(1.17, 1.17, 1.5, 24, true), lab, 0, 1.6, 0); B.add(sph(14, 10), c, 0, 1.6, 1.12, null, [.45, .45, .1]); B.pop(); };
+const bottle = (B, x, y, z, s, c, cap, lab) => { B.push(x, y, z, rnd() * 6, s); B.add(memoL('bot', [[0, 0], [1, 0], [1.15, .15], [1.15, 3], [.95, 3.6], [.42, 4], [.42, 4.5], [0, 4.5]], 24), c); B.add(cyl(.55, .55, .8, 18), cap, 0, 4.8, 0); B.add(cyl(1.2, 1.2, 1.5, 24, true), lab, 0, 1.6, 0); B.add(sph(14, 10), c, 0, 1.6, 1.12, null, [.45, .45, .1]); B.pop(); };
 const LC = {}; const memoL = (k, p, n) => LC[k] || (LC[k] = lathe(p, n));
 const foam = (B, x, y, z, r, n) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.28, d = Math.sqrt(rnd()) * r; B.add(sph(12, 8), pick([0xffffff, 0xf4fdff, 0xeafaf8]), x + Math.cos(a) * d, y + rr(-.3, 1) * r * .28, z + Math.sin(a) * d, null, rr(.18, .42) * r); } };
 
-export function tubShell(B, L, Wd, H, out, inn, rim, n = 36, feet = true, FB = B) { // tina de patas: respaldo alto en popa (−z)
+function tubGeo(L, Wd, H, out, inn, rim, n) { // tina de patas: respaldo alto en popa (−z)
   const ring = (k, r, y) => { const a = k / n * PI * 2, c = Math.cos(a), s = Math.sin(a), e = Math.sign(c) * Math.abs(c) ** .82, back = Math.max(0, -s) ** 2; return [e * Wd / 2 * r, y + back * H * .38 * Math.min(1, y / H), s * L / 2 * (r + (1 - r) * .15)]; };
   const prof = [[.5, .0, out], [.72, .05, out], [.86, .22, out], [.93, .5, out], [.96, .84, out], [1.0, .93, rim], [1.055, .975, rim], [1.05, 1.03, rim], [.98, 1.05, rim], [.9, 1.0, rim], [.87, .9, inn], [.84, .55, inn], [.74, .3, inn], [.4, .24, inn], [0, .24, inn]];
   const g = new T.BufferGeometry(), p = [], ix = []; prof.forEach(([r, y]) => { for (let k = 0; k <= n; k++) p.push(...ring(k, r, y * H)); });
   for (let j = 0; j < prof.length - 1; j++) for (let k = 0; k < n; k++) { const a = j * (n + 1) + k, b = a + n + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
-  g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const row = n + 1; let vi = 0; const N = g.attributes.normal; for (let j = 0; j < prof.length; j++) { const a = j * row, b = a + n, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); }
-  B.add(g, () => prof[Math.floor(vi++ / row)][2]);
+  const row = n + 1, cl = [], cc = new T.Color(); for (let j = 0; j < prof.length; j++) for (let k = 0; k < row; k++) cl.push(...cc.set(prof[j][2]).toArray());
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g.setIndex(ix); g.computeVertexNormals(); const N = g.attributes.normal; for (let j = 0; j < prof.length; j++) { const a = j * row, b = a + n, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); }
+  g.lod = k => tubGeo(L, Wd, H, out, inn, rim, Math.max(12, Math.round(n * k))); return g;
+}
+export function tubShell(B, L, Wd, H, out, inn, rim, n = 36, feet = true, FB = B) {
+  B.add(tubGeo(L, Wd, H, out, inn, rim, n), null);
   if (feet) for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { FB.add(sph(12, 8), GOLD, x * Wd * .33, H * .02, z * L * .3, null, [Wd * .1, H * .16, Wd * .12]); FB.add(sph(12, 8), GOLD, x * Wd * .4, -H * .16, z * L * .34, null, [Wd * .09, H * .1, Wd * .13]); }
 }
 
@@ -186,7 +190,7 @@ function kitchen(E, M, X, free) {
   for (let i = 0; i < 9; i++) M.add(rbox(3, 3, 3, .35, 2), 0xfffdf6, 131 + rr(-6, 6), F + 1.5 + (i > 6 ? 3 : 0), -3 + rr(-4, 4), [0, rnd() * 6, 0]);
 }
 
-function garden(E, M, X, free, tr, scene) {
+function garden(E, M, X, free, tr, scene, calm) {
   const F = -2.2;
   // Macetas que sostienen la canaleta de subida
   for (let s = tr.nearest(-30, 90); s < tr.nearest(-118, -6); s += 15) { const q = tr.at(s), top = q.y - 4.2; if (top - F < 1) continue; for (const d of [-q.w * .62, q.w * .62]) { let y = F, k = 0; const x = q.x - q.tz * d, z = q.z + q.tx * d; while (y < top) { const h = Math.min(4.4, top - y + .6), c = pick([0xcf6a3c, 0xd97a48, 0xbf5a30]); M.push(x, y, z); M.add(cyl(2.7, 1.9, h, 18), c, 0, h / 2, 0); M.add(cyl(3, 3, 1, 18), c, 0, h - .5, 0); M.pop(); y += h - .3; k++; } } }
@@ -202,17 +206,17 @@ function garden(E, M, X, free, tr, scene) {
   const hose = []; for (let i = 0; i < 40; i++) { const u = i / 39; hose.push([-64 + Math.sin(i * .7) * 9 * (1 - u) + u * 30, F + .8 + (i % 6 === 0 ? .4 : 0), 6 + Math.cos(i * .7) * 9 * (1 - u) + u * 20]); } E.add(tube(hose, .8, 200, 8), 0x2f9d57);
   // Setas, flores, hierba y cerca
   for (let i = 0, n = 0; i < 300 && n < 26; i++) { const x = rr(-140, 230), z = rr(20, 150), s = rr(.8, 2.6); if (!free(x, z, 3 * s)) continue; mush(E, x, F, z, s); n++; }
-  flora(scene, free); const fw = new Builder(); for (let i = 0; i < 150; i++) { const a2 = -.35 + i / 149 * (PI + .7), x = 40 + Math.cos(a2) * 250, z = 10 + Math.sin(a2) * 165; fw.push(x, F, z, -a2 + PI / 2); fw.add(rbox(4, 17, .8, .3, 1), 0xfffdf4, 0, 8.5, 0); fw.add(cone(4), 0xfffdf4, 0, 18, 0, [0, PI / 4, 0], [2.8, 3, .8]); if (i % 1 === 0) { fw.add(rbox(6.4, 1.4, .8, .2, 1), 0xf3ecd8, 0, 5, -.7); fw.add(rbox(6.4, 1.4, .8, .2, 1), 0xf3ecd8, 0, 13, -.7); } fw.pop(); } scene.add(fw.mesh(vmat({ roughness: .8 }), false, false));
-  const tb = new Builder(); for (let i = 0; i < 26; i++) { const a2 = -.5 + i / 25 * (PI + 1), R = rr(1.12, 1.45), x = 40 + Math.cos(a2) * 265 * R, z = 5 + Math.sin(a2) * 178 * R, s = rr(14, 26); tb.add(cyl(.18, .26, 3, 8), 0x8a5a33, x, s * 1, z, null, [s, s, s]); for (let k = 0; k < 7; k++) tb.add(sph(12, 9), pick([0x5ea743, 0x74bb4c, 0x4f9640, 0x8ccc5a]), x + rr(-1, 1) * s, s * rr(2, 3.2), z + rr(-1, 1) * s, null, s * rr(.7, 1.1)); } scene.add(tb.mesh(vmat({ roughness: .95 }), false, false));
+  flora(scene, free); const fw = new Builder(true); for (let i = 0; i < 150; i++) { const a2 = -.35 + i / 149 * (PI + .7), x = 40 + Math.cos(a2) * 250, z = 10 + Math.sin(a2) * 165; fw.push(x, F, z, -a2 + PI / 2); fw.add(rbox(4, 17, .8, 0), 0xfffdf4, 0, 8.5, 0); fw.add(cone(4), 0xfffdf4, 0, 18, 0, [0, PI / 4, 0], [2.8, 3, .8]); if (i % 1 === 0) { fw.add(rbox(6.4, 1.4, .8, 0), 0xf3ecd8, 0, 5, -.7); fw.add(rbox(6.4, 1.4, .8, 0), 0xf3ecd8, 0, 13, -.7); } fw.pop(); } calm.fuse(fw, .8);
+  const tb = new Builder(true); for (let i = 0; i < 26; i++) { const a2 = -.5 + i / 25 * (PI + 1), R = rr(1.12, 1.45), x = 40 + Math.cos(a2) * 265 * R, z = 5 + Math.sin(a2) * 178 * R, s = rr(14, 26); tb.add(cyl(.18, .26, 3, 8), 0x8a5a33, x, s * 1, z, null, [s, s, s]); for (let k = 0; k < 7; k++) tb.add(sph(12, 9), pick([0x5ea743, 0x74bb4c, 0x4f9640, 0x8ccc5a]), x + rr(-1, 1) * s, s * rr(2, 3.2), z + rr(-1, 1) * s, null, s * rr(.7, 1.1)); } calm.fuse(tb, .95);
 }
 function mush(E, x, y, z, s, w = 1) { // w: ancho del sombrero; en la pista va angosto para no tapar la vista
   const c = pick([RED, 0xe58a2f, RED]); E.push(x, y, z, rnd() * 6, s); E.add(memoL('must', [[0, 0], [1.1, 0], [.8, 1], [.75, 2.6], [0, 2.8]], 16), 0xfff3dc); E.add(memoL('musc', [[2.6, 2.3], [2.7, 2.6], [2.2, 3.6], [1.2, 4.3], [0, 4.5], [0, 4.5]], 22), c, 0, 0, 0, null, [w, 1, w]); E.add(memoL('musu', [[0, 2.4], [2.6, 2.3]], 22), 0xffe9c8, 0, 0, 0, null, [w, 1, w]); for (let k = 0; k < 7; k++) { const a = k * 2.4, r = k ? 1.7 : 0; E.add(sph(10, 6), 0xffffff, Math.cos(a) * r * w, 4.4 - r * r * .3, Math.sin(a) * r * w, null, [.42 * w, .22, .42 * w]); } E.pop(); }
 function flora(scene, free) {
-  const blade = new Builder(); for (const [x, r, h] of [[0, 0, 1], [.35, -.35, .75], [-.35, .4, .8]]) blade.add(cone(5), (a, b) => b > 0 ? 0xa9e06c : 0x4f9640, x, h / 2, 0, [0, 0, r], [.16, h, .05]);
-  const inst = (B, list, mat) => { const g = B.geo(), CH = 60, cells = {}; for (const o of list) (cells[Math.floor(o[0] / CH) + ',' + Math.floor(o[2] / CH)] ||= []).push(o); const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color(); for (const k in cells) { const L = cells[k], I = new T.InstancedMesh(g, mat, L.length); L.forEach(([x, y, z, s, a, co], i) => { I.setMatrixAt(i, m.compose(new T.Vector3(x, y, z), q.setFromEuler(e.set(rr(-.1, .1), a, rr(-.1, .1))), new T.Vector3(s, s, s))); I.setColorAt(i, c.set(co || 0xffffff)); }); I.castShadow = false; I.receiveShadow = true; I.computeBoundingSphere(); scene.add(I); } };
+  const blade = new Builder(true), leaf = new T.ConeGeometry(1, 1, 4, 1, true); leaf.lod = () => leaf; for (const [x, r, h] of [[0, 0, 1], [.35, -.35, .75], [-.35, .4, .8]]) blade.add(leaf, (a, b) => b > 0 ? 0xa9e06c : 0x4f9640, x, h / 2, 0, [0, 0, r], [.16, h, .05]);
+  const inst = (B, list, mat, id) => { const g = B.geo(), CH = 60, cells = {}; for (const o of list) (cells[Math.floor(o[0] / CH) + ',' + Math.floor(o[2] / CH)] ||= []).push(o); const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color(); for (const k in cells) { const L = cells[k], I = levels(new T.InstancedMesh(g, mat, L.length)); I.name = id + ':' + k; L.forEach(([x, y, z, s, a, co], i) => { I.setMatrixAt(i, m.compose(new T.Vector3(x, y, z), q.setFromEuler(e.set(rr(-.1, .1), a, rr(-.1, .1))), new T.Vector3(s, s, s))); I.setColorAt(i, c.set(co || 0xffffff)); }); I.castShadow = false; I.receiveShadow = true; I.computeBoundingSphere(); scene.add(I); } };
   const gr = [], fl = []; for (let i = 0; i < 5200 && gr.length < 1700; i++) { const x = rr(-150, 235), z = rr(-8, 140); if (z < 18 && x > 96) continue; if (z < 0 && x < -100) continue; if (free(x, z, .8)) gr.push([x, -2.2, z, rr(2.4, 6), rnd() * 6, pick([0xffffff, 0xe6ffd0, 0xd0f0b0])]); }
-  inst(blade, gr, vmat({ roughness: .9 }));
-  for (const [pet, mid, n, sz] of [[0xffffff, 0xf6c02c, 46, 1], [0xf47c8c, 0xfff0b0, 34, .8], [0xf39a2d, 0x7a3a16, 26, 1.2]]) { const B = new Builder(); B.add(cyl(.12, .16, 9, 7), 0x4f9640, 0, 4.5, 0); B.add(sph(10, 6), 0x5fb046, .9, 3, 0, [0, 0, .5], [1.2, .14, .5]); B.add(sph(10, 6), 0x5fb046, -.8, 4.6, .2, [0, 0, -.6], [1, .14, .45]); B.push(0, 9, 0, 0, sz, .5); for (let k = 0; k < 11; k++) { const a = k / 11 * PI * 2; B.add(sph(10, 6), pet, Math.cos(a) * 1.7, .1, Math.sin(a) * 1.7, [0, -a, .15], [1.15, .16, .46]); } B.add(sph(14, 8), mid, 0, .25, 0, null, [.95, .5, .95]); B.pop(); const L = []; for (let i = 0; i < 900 && L.length < n; i++) { const x = rr(-145, 235), z = rr(0, 145); if (z < 24 && x > 92) continue; if (z < 4 && x < -98) continue; if (free(x, z, 2.4)) L.push([x, -2.2, z, rr(1, 2.1), rnd() * 6]); } inst(B, L, vmat({ roughness: .7 })); }
+  inst(blade, gr, vmat({ roughness: .9 }), 'h');
+  for (const [pet, mid, n, sz] of [[0xffffff, 0xf6c02c, 46, 1], [0xf47c8c, 0xfff0b0, 34, .8], [0xf39a2d, 0x7a3a16, 26, 1.2]]) { const B = new Builder(true); B.add(cyl(.12, .16, 9, 7), 0x4f9640, 0, 4.5, 0); B.add(sph(10, 6), 0x5fb046, .9, 3, 0, [0, 0, .5], [1.2, .14, .5]); B.add(sph(10, 6), 0x5fb046, -.8, 4.6, .2, [0, 0, -.6], [1, .14, .45]); B.push(0, 9, 0, 0, sz, .5); for (let k = 0; k < 11; k++) { const a = k / 11 * PI * 2; B.add(sph(10, 6), pet, Math.cos(a) * 1.7, .1, Math.sin(a) * 1.7, [0, -a, .15], [1.15, .16, .46]); } B.add(sph(14, 8), mid, 0, .25, 0, null, [.95, .5, .95]); B.pop(); const L = []; for (let i = 0; i < 900 && L.length < n; i++) { const x = rr(-145, 235), z = rr(0, 145); if (z < 24 && x > 92) continue; if (z < 4 && x < -98) continue; if (free(x, z, 2.4)) L.push([x, -2.2, z, rr(1, 2.1), rnd() * 6]); } inst(B, L, vmat({ roughness: .7 }), 'f' + n); }
 }
 
 // ---------- meta, chorros, platos, obstáculos ----------
@@ -228,7 +232,7 @@ function gates(scene, tr, E, M, X) {
 export const floaters = tr => tr.posts.filter(p => p.kind === 'pato'); // estos se mecen: los dibuja la escena
 
 function sky(scene) {
-  const m = new T.Mesh(new T.SphereGeometry(900, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 d; void main(){ float h=clamp(d.y*1.6+.06,0.,1.); vec3 c=mix(vec3(.80,.93,.92),vec3(.20,.58,.82),pow(h,.62)); float s=max(0.,dot(normalize(d),normalize(vec3(-.5,.72,.48)))); c+=vec3(1.,.86,.55)*(pow(s,260.)*1.2+pow(s,14.)*.16); gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n\n#include <colorspace_fragment>\n }' })); m.renderOrder = -10; scene.add(m);
-  const B = new Builder(); for (let i = 0; i < 20; i++) { const a = rnd() * 6.28, R = rr(420, 640), y = rr(120, 260), s = rr(16, 34); for (let k = 0; k < 6; k++) B.add(sph(12, 9), 0xffffff, 40 + Math.cos(a) * R + rr(-1.6, 1.6) * s, y + rr(-.2, .5) * s, Math.sin(a) * R + rr(-1.6, 1.6) * s, null, [s * rr(.7, 1.2), s * rr(.5, .9), s * rr(.7, 1.2)]); }
-  scene.add(new T.Mesh(B.geo(), new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9fc4d4, emissiveIntensity: .55, fog: false })));
+  const m = new T.Mesh(new T.SphereGeometry(900, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 d; void main(){ float h=clamp(d.y*1.6+.06,0.,1.); vec3 c=mix(vec3(.80,.93,.92),vec3(.20,.58,.82),pow(h,.62)); float s=max(0.,dot(normalize(d),normalize(vec3(-.5,.72,.48)))); c+=vec3(1.,.86,.55)*(pow(s,260.)*1.2+pow(s,14.)*.16); gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n\n#include <colorspace_fragment>\n }' })); m.renderOrder = 10; m.name = 'sky'; scene.add(m);
+  const B = new Builder(); for (let i = 0; i < 20; i++) { const a = rnd() * 6.28, R = rr(420, 640), y = rr(120, 260), s = rr(16, 34); for (let k = 0; k < 6; k++) B.add(sph(11, 8), 0xffffff, 40 + Math.cos(a) * R + rr(-1.6, 1.6) * s, y + rr(-.2, .5) * s, Math.sin(a) * R + rr(-1.6, 1.6) * s, null, [s * rr(.7, 1.2), s * rr(.5, .9), s * rr(.7, 1.2)]); }
+  const nb = new T.Mesh(B.geo(), new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9fc4d4, emissiveIntensity: .55, fog: false })); nb.name = 'nubes'; scene.add(nb);
 }

@@ -31,3 +31,10 @@ export function cleanHost(m, nBoxes) {
   if (t === 'del' || t === 'pop' || t === 'horn') return id(m.id) ? m : null;
   return t === 'nada' || t === 'full' ? { t } : null;
 }
+
+// La carrera a medias que un invitado se lleva al relevo. G es su estado, ya validado al llegar; pos(p) da [x, y, z, rumbo, vx, vy, vz].
+export function keepRace(G, t, pos) {
+  if (G.phase !== 'race' || G.ps.size !== SIZE || !T(t) || !T(G.t0)) return null;
+  const ps = [...G.ps.values()].map(p => ({ id: p.id, name: p.name, c: p.c, bot: p.bot, slot: p.slot, prog: p.prog, fin: p.fin || 0, b: pos(p), item: p.id === G.me && ITEMS.includes(G.item) ? G.item : null }));
+  return ps.every(p => body(p.b) && T(p.prog)) && ps.some(p => p.id === G.me) ? { phase: 'race', me: G.me, no: G.no, t, t0: G.t0, ps } : null;
+}

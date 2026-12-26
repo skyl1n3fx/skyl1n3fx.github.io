@@ -5,7 +5,7 @@ export const VMAX = 27, VBOOST = 38, G = 27, R = 1.15, RIM = 1.0;
 export const CHARGE = [0.75, 1.7, 2.9], BOOST = [0, 0.8, 1.5, 2.3];
 export const level = ch => (ch >= CHARGE[2] ? 3 : ch >= CHARGE[1] ? 2 : ch >= CHARGE[0] ? 1 : 0);
 
-export const newBoat = g => ({ x: g.x, y: g.y, z: g.z, vx: 0, vy: 0, vz: 0, yaw: g.yaw, wr: 0, s: g.s, d: 0, drift: 0, ch: 0, boost: 0, spin: 0, spun: 0, air: 0, resc: 0, wrong: 0, stuck: 0, pull: 0, px: 0, pz: 0, pf: 0, cut: -1, safe: g.s, h: g.y, ev: [], loc: {} });
+export const newBoat = g => ({ x: g.x, y: g.y, z: g.z, vx: 0, vy: 0, vz: 0, yaw: g.yaw, wr: 0, s: g.s, d: 0, drift: 0, ch: 0, boost: 0, spin: 0, spun: 0, air: 0, resc: 0, wrong: 0, stuck: 0, dr: 0, drc: 0, pull: 0, px: 0, pz: 0, pf: 0, cut: -1, safe: g.s, h: g.y, ev: [], loc: {} });
 export const place = (b, g) => Object.assign(b, newBoat(g));
 
 export function hit(b, kind) { // golpe de un objeto
@@ -108,4 +108,12 @@ export function bump(b, o) {
   b.x += nx * best * 0.5; b.z += nz * best * 0.5;
   const vn = (b.vx - o.vx) * nx + (b.vz - o.vz) * nz; if (vn >= 0) return 0;
   const j = -vn * 0.8 + 1.5; b.vx += nx * j; b.vz += nz * j; return -vn;
+}
+
+// Rebufo: pegarse a la estela de otra tina carga `dr` y al llenarse suelta un turbo. Es la remontada justa: sirve igual en cualquier puesto.
+export const WAKE = { near: 2.6, far: 15, side: 2.1, fill: 1.25, boost: 1 };
+export function wake(b, others, dt) {
+  b.drc = Math.max(0, b.drc - dt); const sp = Math.hypot(b.vx, b.vz); let on = false;
+  if (sp > 15 && b.drc <= 0 && b.boost <= 0 && b.spin <= 0 && b.resc <= 0) { const ux = b.vx / sp, uz = b.vz / sp; for (const o of others) { const x = o.x - b.x, z = o.z - b.z, al = x * ux + z * uz; if (al > WAKE.near && al < WAKE.far && Math.abs(x * uz - z * ux) < WAKE.side && Math.abs(o.y - b.y) < 3 && o.vx * ux + o.vz * uz > 11) { on = true; break; } } }
+  b.dr = on ? b.dr + dt / WAKE.fill : Math.max(0, b.dr - dt * 1.6); if (b.dr < 1) return on; b.dr = 0; b.drc = 2.2; give(b, WAKE.boost); b.ev.push({ k: 'rebufo' }); return on;
 }

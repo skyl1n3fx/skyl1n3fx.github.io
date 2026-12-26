@@ -32,11 +32,12 @@ export function ticker(ms, fn) {
 export function localSession(name, opts = {}) {
   const s = { host: true, code: opts.code || null, online: !!opts.peer, onmsg: () => {}, onclose: () => {} };
   const links = new Map(), hall = new Set(); let me = null, last = performance.now(); const early = [];
-  const match = s.match = new Race({ lobby: !!opts.lobby, laps: opts.laps, send: (id, m) => {
+  const match = s.match = new Race({ lobby: !!opts.lobby, laps: opts.laps, solo: !!opts.solo, send: (id, m) => {
     if (id === null || id === me || me === null) me === null ? early.push([id, m]) : s.onmsg(m);
     if (id === null) for (const c of links.values()) { if (c.open && !(m.t === 'w' && c.dataChannel?.bufferedAmount > 60000)) c.send(m); } else links.get(id)?.send(m);
   } });
-  s.start = () => { if (name !== null) { const r = match.join(name, opts.c); s.id = me = r; for (const [id, m] of early.splice(0)) if (id === null || id === me) s.onmsg(m); } else me = 0; };
+  if (opts.leg && match.restore(opts.leg)) s.kept = opts.leg; s.trial = !!opts.solo;
+  s.start = () => { if (name !== null) { const r = match.join(name, opts.c, s.kept?.me); s.id = me = r; for (const [id, m] of early.splice(0)) if (id === null || id === me) s.onmsg(m); } else me = 0; };
   s.send = m => match.recv(me, m);
   s.count = () => match.humans();
   const stop = ticker(1000 / 60, () => {
@@ -44,7 +45,7 @@ export function localSession(name, opts = {}) {
     if (!s.paused) while (dt > 0.0001) { const h = Math.min(dt, 1 / 60); match.tick(h); dt -= h; }
     for (const [id, c] of links) if (now - c.seen > 12000) { c.close(); drop(id); }
   });
-  const drop = id => { if (links.delete(id)) match.leave(id); };
+  let over = false; const drop = id => { if (links.delete(id) && !over) match.leave(id); }; // al cerrar no se despide a nadie: quien quede debe recordar a todos para el relevo
   if (opts.peer) {
     const peer = opts.peer;
     peer.on('error', () => {}); // un fallo con un invitado no debe tumbar la sala
@@ -57,18 +58,18 @@ export function localSession(name, opts = {}) {
         if (id !== null) return match.recv(id, m);
         if (m?.t !== 'join' || !hall.has(c)) return; out();
         // Se registra el enlace antes de entrar para que reciba su propia bienvenida
-        const next = match.nextId; links.set(next, c); id = match.join(m.name, m.c);
+        const next = match.nextId; links.set(next, c); id = match.join(m.name, m.c, m.was);
         if (id === null) { links.delete(next); c.send({ t: 'full' }); setTimeout(() => c.close(), 500); }
       });
       const gone = () => { out(); if (id !== null) drop(id); }; c.on('close', gone); c.on('error', gone);
     });
   }
-  const bye = () => opts.peer?.destroy(); addEventListener('pagehide', bye); // avisa a los invitados al cerrar la pestaña
-  s.close = () => { stop(); removeEventListener('pagehide', bye); s.onmsg = s.onclose = () => {}; opts.peer?.destroy(); };
+  const bye = () => { over = true; stop(); opts.peer?.destroy(); }; addEventListener('pagehide', bye); // avisa a los invitados al cerrar la pestaña
+  s.close = () => { over = true; stop(); removeEventListener('pagehide', bye); s.onmsg = s.onclose = () => {}; opts.peer?.destroy(); };
   return s;
 }
 
-async function joinRoom(id, code, name, char) {
+async function joinRoom(id, code, name, char, leg) {
   const peer = await openPeer();
   return new Promise((ok, no) => {
     const c = peer.connect(id, { reliable: true, serialization: 'json' }), fail = why => { clearTimeout(end); peer.destroy(); no(new Error(why)); };
@@ -76,7 +77,7 @@ async function joinRoom(id, code, name, char) {
     let s = null, seen = performance.now(), stop = null;
     const lost = () => { if (s) { stop(); const f = s.onclose; s.onclose = s.onmsg = () => {}; peer.destroy(); f(); } else fail('timeout'); };
     peer.on('error', e => { if (!s) fail(e.type === 'peer-unavailable' ? 'nadie' : 'sin-red'); });
-    c.on('open', () => c.send({ t: 'join', name, c: char }));
+    c.on('open', () => c.send({ t: 'join', name, c: char, ...(leg ? { was: leg.me } : {}) }));
     const nBoxes = theTrack().boxes.length;
     c.on('data', raw => {
       seen = performance.now(); const m = cleanHost(raw, nBoxes); if (!m) return;
@@ -93,17 +94,18 @@ async function joinRoom(id, code, name, char) {
 }
 
 // Reclama la sala como anfitrión; si ya existe, entra como invitado.
-async function enter(id, code, name, c, lobby = false) {
+async function enter(id, code, name, c, lobby = false, leg = null) {
   let why;
   for (let i = 0; i < 3; i++) {
-    try { return localSession(name, { peer: await openPeer(id), code, c, lobby }); } catch (e) { if (e.message !== 'ocupado') throw e; }
-    try { return await joinRoom(id, code, name, c); } catch (e) { why = e; if (e.message === 'llena' || e.message === 'sin-red' || (!code && e.message === 'timeout')) throw e; }
+    try { return localSession(name, { peer: await openPeer(id), code, c, lobby, leg }); } catch (e) { if (e.message !== 'ocupado') throw e; }
+    try { return await joinRoom(id, code, name, c, leg); } catch (e) { why = e; if (e.message === 'llena' || e.message === 'sin-red' || (!code && e.message === 'timeout')) throw e; }
     await wait(600 + Math.random() * 900);
   }
   throw why;
 }
-export const openCode = (code, name, c, lobby = true) => enter(PREFIX + code, code, name, c, lobby);
-export async function quickMatch(name, c) {
-  for (let i = 1; i <= PUBLIC; i++) { try { return await enter(PREFIX + 'publica-' + i, null, name, c); } catch (e) { if (e.message === 'sin-red') throw e; } }
+// leg: la carrera que quedó a medias al irse el anfitrión
+export const openCode = (code, name, c, lobby = true, leg) => enter(PREFIX + code, code, name, c, lobby, leg);
+export async function quickMatch(name, c, leg) {
+  for (let i = 1; i <= PUBLIC; i++) { try { return await enter(PREFIX + 'publica-' + i, null, name, c, false, leg); } catch (e) { if (e.message === 'sin-red') throw e; } }
   throw new Error('llena');
 }
