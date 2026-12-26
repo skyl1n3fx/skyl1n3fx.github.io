@@ -16,6 +16,7 @@ export function init(canvas, onAct, isLive) {
   const up = e => { M.drift = false; if (e.pointerId === Tch.id) { Tch.id = null; Tch.st = 0; document.getElementById('palanca').hidden = true; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up); canvas.addEventListener('contextmenu', e => e.preventDefault());
   if (isTouch) { Tch.on = true; document.body.classList.add('tactil'); for (const [id, k] of [['t-derrape', 'drift'], ['t-freno', 'brake']]) { const b = document.getElementById(id); b.addEventListener('pointerdown', e => { e.preventDefault(); Tch[k] = true; b.classList.add('on'); b.setPointerCapture(e.pointerId); }); const f = () => { Tch[k] = false; b.classList.remove('on'); }; b.addEventListener('pointerup', f); b.addEventListener('pointercancel', f); } }
 }
+export const autoGas = () => Tch.on || cfg.mode === 'raton'; // ahí se acelera solo
 function stick(x, y, v) { const p = document.getElementById('palanca'); if (x !== null) { p.hidden = false; p.style.left = x + 'px'; p.style.top = y + 'px'; } p.firstElementChild.style.transform = `translate(${v * 34}px,0)`; }
 export function read(dt) {
   let s = (down.has('r') ? 1 : 0) - (down.has('l') ? 1 : 0), g = down.has('u') ? 1 : 0, b = down.has('d') ? 1 : 0, j = down.has('j'), an = false;

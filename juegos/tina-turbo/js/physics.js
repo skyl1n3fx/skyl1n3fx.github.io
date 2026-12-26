@@ -30,7 +30,7 @@ function sub(b, inp, dt, tr, t, bigs) {
     b.vx = b.vz = b.vy = b.wr = 0; b.wrong = b.stuck = 0; b.air = 0; return;
   }
   b.s = L.s; b.d = L.d; b.cut = L.cut;
-  const water = tr.water(b.x, b.z, L, t, bigs), plate = tr.plateAt(b.x, b.z), on = plate > water && b.y > plate - 1.1, ground = on ? plate : water;
+  const water = tr.water(b.x, b.z, L, t, bigs), plate = tr.plateAt(b.x, b.z), on = plate > water && b.y > plate - 2.3, ground = on ? plate : water;
   const vg = clamp((ground - b.h) / dt, -14, 14); b.h = ground;
   const fly = b.y > ground + 0.3; let e;
   const spinning = b.spin > 0; if (spinning) b.spin = Math.max(0, b.spin - dt);

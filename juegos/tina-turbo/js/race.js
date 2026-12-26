@@ -57,7 +57,7 @@ export class Race {
     this.send(null, { t: 'roster', r: this.roster() });
   }
   roster() { return [...this.ps.values()].map(p => ({ id: p.id, name: p.name, bot: p.bot ? 1 : 0, c: p.c, slot: p.slot, fin: p.fin })); }
-  full() { return { no: this.no, phase: this.phase, left: r2(this.left), at: r3(this.t), r: this.roster(), box: this.boxes.map(x => (x ? 0 : 1)), soaps: this.soaps.map(o => this.soapMsg(o)), bigs: this.bigs.map(w => ({ s0: w.s0, t0: w.t0 })), res: this.results }; }
+  full() { return { no: this.no, phase: this.phase, left: r2(this.left), at: r3(this.t), t0: r3(this.t0 ?? this.t), r: this.roster(), box: this.boxes.map(x => (x ? 0 : 1)), soaps: this.soaps.map(o => this.soapMsg(o)), bigs: this.bigs.map(w => ({ s0: w.s0, t0: w.t0 })), res: this.results }; }
   soapMsg(o) { return { id: o.id, x: r2(o.x), z: r2(o.z), s: r2(o.s), by: o.by }; }
   pack(p) { const b = p.b; return [r2(b.x), r2(b.y), r2(b.z), r3(b.yaw), r2(b.vx), r2(b.vy), r2(b.vz)]; }
 
@@ -164,7 +164,7 @@ export class Race {
     p.item = null; this.send(null, { t: 'used', id: p.id, it });
   }
   botUse(p, ord) {
-    const pos = ord.indexOf(p), b = p.b, near = (f, lo, hi) => [...this.ps.values()].some(q => { const d = this.tr.delta(b.s, q.b.s) * f; return q !== p && d > lo && d < hi; });
+    const pos = ord.indexOf(p), b = p.b, near = (f, lo, hi) => [...this.ps.values()].some(q => { const d = this.tr.delta(b.s, q.b.s) * f; return q !== p && !q.fin && d > lo && d < hi; });
     const go = { jabon: near(-1, 3, 22) || this.t > p.itemAt + 9, burbuja: near(-1, 0, 25) || pos === 0 || this.t > p.itemAt + 6, pato: near(1, 4, 110), destapador: near(1, 8, 55), ola: near(1, 6, 130) }[p.item];
     if (go) this.use(p, false);
   }
