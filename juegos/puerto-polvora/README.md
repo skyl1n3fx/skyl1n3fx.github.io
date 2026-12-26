@@ -109,6 +109,7 @@ node test/events.net.cjs # dos navegadores ante los mismos eventos, con relevo d
 node test/events.ronda.cjs # dos navegadores y bots por los cinco mapas, con cambio de ronda en pleno evento
 node test/events.cjs   # capturas de cada evento (VISTA=390x844 para verlos como en un teléfono)
 node test/mapas.cjs 7  # capturas de un mapa, o de todos sin número
+node test/arte/render.cjs puerto todo  # láminas de arte conceptual (ver arte/GUIA.md)
 ```
 
 Para añadir un mapa: suma una entrada al final de `MAPS` y, si trae decorado propio, engánchalo por nombre en `OWN` (`js/themes.js`). Su tema puede definir materiales (`mats`) y el recorrido de la cámara del menú (`tour`).
