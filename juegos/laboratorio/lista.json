@@ -149,6 +149,156 @@
     "#e4572e"
    ],
    "listo": true
+  },
+  {
+   "id": "impostor-del-museo",
+   "titulo": "Impostor del museo",
+   "frase": "Finge ser un visitante cualquiera y roba cuadros sin que te señalen.",
+   "min": 2,
+   "max": 6,
+   "tipo": "competitivo",
+   "controles": "Pasear, robar y señalar",
+   "colores": [
+    "#7d2e3b",
+    "#231a1c",
+    "#e6c79c"
+   ],
+   "listo": true
+  },
+  {
+   "id": "bolas-de-nieve",
+   "titulo": "Bolas de nieve",
+   "frase": "Tu bola crece y se lleva todo por delante, hasta que el sol la derrite.",
+   "min": 2,
+   "max": 8,
+   "tipo": "competitivo",
+   "controles": "Rodar y soltar",
+   "colores": [
+    "#bfe0ee",
+    "#1f3a57",
+    "#f28f3b"
+   ],
+   "listo": true
+  },
+  {
+   "id": "territorio-de-cuerda",
+   "titulo": "Territorio de cuerda",
+   "frase": "Tiende cuerdas entre postes para encerrar terreno. Se pueden cortar.",
+   "min": 2,
+   "max": 4,
+   "tipo": "competitivo",
+   "controles": "Moverte, atar y cortar",
+   "colores": [
+    "#d9a05b",
+    "#33241a",
+    "#2a7f62"
+   ],
+   "listo": true
+  },
+  {
+   "id": "cañones-de-la-bahia",
+   "titulo": "Cañones de la bahía",
+   "frase": "Todos apuntan a la vez, el viento se ve y el terreno se rompe.",
+   "min": 2,
+   "max": 4,
+   "tipo": "competitivo",
+   "controles": "Apuntar y soltar",
+   "colores": [
+    "#f0c7a0",
+    "#1c3144",
+    "#d1495b"
+   ],
+   "listo": true
+  },
+  {
+   "id": "relevo-cerebral",
+   "titulo": "Relevo cerebral",
+   "frase": "Apuesta parte de tus puntos antes de ver cada acertijo.",
+   "min": 2,
+   "max": 8,
+   "tipo": "competitivo",
+   "controles": "Tocar para elegir",
+   "colores": [
+    "#2f6f8f",
+    "#14222b",
+    "#ffd166"
+   ],
+   "listo": true
+  },
+  {
+   "id": "construye-y-corre",
+   "titulo": "Construye y corre",
+   "frase": "Cada ronda alguien añade una trampa. Hay que llegar igual a la meta.",
+   "min": 2,
+   "max": 6,
+   "tipo": "competitivo",
+   "controles": "Correr, saltar y colocar",
+   "colores": [
+    "#e8d8b0",
+    "#2c2a4a",
+    "#e4572e"
+   ],
+   "listo": true
+  },
+  {
+   "id": "hockey-lunar",
+   "titulo": "Hockey lunar",
+   "frase": "Poca gravedad, porterías que se mueven y un gancho para el disco.",
+   "min": 2,
+   "max": 6,
+   "tipo": "competitivo",
+   "controles": "Moverte, gancho y tiro",
+   "colores": [
+    "#c9c5bd",
+    "#24262e",
+    "#f26430"
+   ],
+   "listo": true
+  },
+  {
+   "id": "colmena",
+   "titulo": "Colmena",
+   "frase": "Doscientas abejas te siguen. Divídelas para rodear a las demás.",
+   "min": 2,
+   "max": 6,
+   "tipo": "competitivo",
+   "controles": "Guiar y dividir",
+   "colores": [
+    "#f2b632",
+    "#2b1d0e",
+    "#3d8b5f"
+   ],
+   "listo": true
+  },
+  {
+   "id": "mudanza",
+   "titulo": "Mudanza",
+   "frase": "Entre varios cargan muebles enormes por puertas muy estrechas.",
+   "min": 1,
+   "max": 4,
+   "tipo": "cooperativo",
+   "controles": "Moverte y agarrar",
+   "colores": [
+    "#e3a587",
+    "#2f2a35",
+    "#3c7a89"
+   ],
+   "listo": true
+  },
+  {
+   "id": "faro",
+   "titulo": "Faro",
+   "frase": "Uno es el faro que congela con su luz. Los demás cruzan a oscuras.",
+   "min": 2,
+   "max": 6,
+   "tipo": "competitivo",
+   "controles": "Navegar o girar el haz",
+   "colores": [
+    "#274c5e",
+    "#0d1b22",
+    "#ffcf56"
+   ],
+   "listo": true
   }
  ]
 }
