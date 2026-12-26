@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Garabatos vivos</title>
+<meta name="description" content="Dibuja una criatura en 40 segundos y hazla competir. Fiesta para 2 a 8 en el navegador.">
+<meta name="theme-color" content="#fbf8ee">
+<link rel="icon" href="favicon.svg">
+<link rel="preload" href="vendor/darumadrop-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/gochi-hand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script src="vendor/peerjs.min.js" defer></script>
+</head>
+<body data-mode="menu">
+<canvas id="view" aria-label="Garabatos vivos"></canvas>
+
+<main id="menu">
+  <h1 class="sr">Garabatos vivos</h1>
+  <div class="mbox">
+    <p class="lema">Dibuja un bicho en 40 segundos. Luego, que se las arregle.</p>
+    <label class="name">Te llamas <input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Anónimo"></label>
+    <button class="btn big" id="bPlay">Jugar ahora</button>
+    <div class="links"><button class="ink" id="bCreate">Crear sala</button><button class="ink" id="bCode">Entrar con código</button><button class="ink" id="bBots">Solo con bots</button><button class="ink" id="bHow">Cómo se juega</button></div>
+  </div>
+  <button class="round" id="bSet" aria-label="Ajustes"></button>
+</main>
+
+<section id="ed" hidden>
+  <header><div class="clock" id="edClock"><b id="edLeft">40</b></div><div class="edt"><h2 id="edTitle">Dibuja tu criatura</h2><p id="hint"></p></div><div id="ink"><span class="lab">Tinta</span><div class="tank"><i id="inkfill"></i></div><b id="inknum">80</b></div><button class="round" id="edSet" aria-label="Pausa y ajustes"></button></header>
+  <div class="left"><div id="tools"></div><div id="colors"></div></div>
+  <div class="sheet"><div class="hoja"><canvas id="pad"></canvas><i class="tape a"></i><i class="tape b"></i></div></div>
+  <div id="parts"></div>
+  <div class="low"><div class="acts"><button class="ink" id="undo">Deshacer</button><button class="ink" id="clear">Romper hoja</button><button class="ink" id="bSamples">Usar una muestra</button></div>
+    <canvas id="live" title="Tócala para que salte"></canvas>
+    <dl id="notes"><div><dt>Peso</dt><dd id="n-peso"></dd></div><div><dt>Velocidad</dt><dd id="n-velocidad"></dd></div><div><dt>Salto</dt><dd id="n-salto"></dd></div><div><dt>Golpe</dt><dd id="n-golpe"></dd></div></dl>
+    <button class="btn" id="bReady">¡Listo!</button></div>
+</section>
+<canvas id="ghost" hidden></canvas>
+
+<section id="hud" hidden>
+  <div id="timer"></div><button class="round" id="bPause" aria-label="Pausa y ajustes"></button>
+  <button class="pad l" id="tImp"><canvas></canvas><span></span><kbd>Espacio</kbd></button>
+  <button class="pad r" id="tAct"><canvas></canvas><span></span><kbd>X</kbd></button>
+  <div id="emos"></div>
+</section>
+<section id="intro" hidden><p class="num"></p><h2></h2><p class="goal"></p></section>
+<div id="count"></div>
+<section id="result" hidden><h2></h2><ol></ol><p class="gain"></p><button class="btn" id="bNext">Seguir</button></section>
+<section id="vote" hidden><p class="num"></p><h2></h2><div class="wall"></div></section>
+<section id="awards" hidden><h2></h2><p class="kao"></p><div class="wall"></div><div class="row"><button class="btn big" id="bAgain">Otra partida</button><button class="ink" id="bSave">Guardar lámina</button><button class="ink" id="bLeave">Salir al menú</button></div></section>
+<aside id="room" hidden><b></b><span></span><button class="ink" id="bCopy">Copiar enlace</button><button class="btn" id="bBegin">Empezar</button></aside>
+
+<div id="veil" hidden>
+  <section class="page" id="dWait" hidden><h2 id="waitTxt">Buscando mesa...</h2><p class="scr"><i></i><i></i><i></i></p><button class="ink" id="bCancel">Cancelar</button></section>
+  <section class="page" id="dRoom" hidden><h2>Tu sala</h2><p class="code" id="roomCode"></p><p>Pasa este código o el enlace. Mientras llegan, puedes ir dibujando.</p><p id="roomWho"></p><div class="row"><button class="btn" id="bCopy2">Copiar enlace</button><button class="ink" id="bDraw">Ir dibujando</button></div></section>
+  <section class="page" id="dCode" hidden><h2>¿Qué código?</h2><form id="fCode"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala"><button class="btn">Entrar</button></form><p class="err" id="codeErr"></p><button class="ink close">Volver</button></section>
+  <section class="page" id="dHow" hidden><h2>Cómo se juega</h2><div class="how"></div><button class="btn close">Entendido</button></section>
+  <section class="page" id="dSamples" hidden><h2>Elige un garabato</h2><p>Luego puedes retocarlo.</p><div id="samples"></div><button class="ink close">Mejor dibujo yo</button></section>
+  <section class="page" id="dSet" hidden><h2 id="setTitle">Ajustes</h2><p id="setNote"></p>
+    <label class="opt">Efectos <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+    <label class="opt">Música <input type="range" id="mus" min="0" max="1" step="0.05"></label>
+    <label class="opt">Sacudidas y temblor <input type="checkbox" id="shake"></label>
+    <label class="opt">Calidad <select id="qual"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Ligera</option></select></label>
+    <p class="keys">Impulso: <kbd>Espacio</kbd> <kbd>↑</kbd> <kbd>W</kbd> o clic. Acción: <kbd>X</kbd> <kbd>→</kbd> <kbd>Mayús</kbd> o clic derecho. Gestos: <kbd>1</kbd> a <kbd>4</kbd>.</p>
+    <div class="row"><button class="btn close" id="bResume">Listo</button><button class="ink" id="bExit">Salir al menú</button></div></section>
+</div>
+<div id="toast" role="status"></div>
+<noscript>Garabatos vivos necesita JavaScript para funcionar.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
