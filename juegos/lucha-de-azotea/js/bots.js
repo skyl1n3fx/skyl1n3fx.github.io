@@ -43,6 +43,12 @@ export function think(w, f, b) {
     for (const v of w.f) if (v !== f && playing(v)) { const d = Math.hypot(v.x - f.x, (v.y - f.y) * 1.4) - v.pct * 0.8 + r() * 260 + (v.inv > 60 ? 300 : 0); if (d < best) { best = d; b.target = v.id; } }
   }
   const v = w.f[b.target];
+  // Leyendas: castigan al que queda vendido, con el golpe que toca según el daño y el lugar
+  if (S > 1 && v && playing(v) && f.st === ST.FREE && f.gr && !v.inv && b.chg <= 0 && b.tapT <= 0 && !f.itk) {
+    const d = v.x - f.x, h = v.y - f.y, sd = d > 0 ? B.R : B.L, open = v.st === ST.HURT || v.st === ST.ATK && v.t > (ATK[v.at].st + ATK[v.at].ac) || v.st === ST.GRAB || v.st === ST.SPEC;
+    if (open && Math.abs(d) < 92 && h > -70 && h < 40 && r() < 0.3) { tap(B.H | (v.pct > 70 ? sd : r() < 0.5 ? B.U : sd), 2); return flush(); }
+    if (v.st === ST.CHG && Math.abs(d) < 120 && r() < 0.12) { tap(B.E | sd, 2); return flush(); }
+  }
   if (f.st === ST.HOLD) { if (f.t > 14 && r() < 0.12) { const d = f.x > 0 ? B.R : B.L; tap(B.G | (r() < 0.2 ? B.U : r() < 0.2 ? B.D : d), 2); } return flush(); }
   if (b.chg > 0) { b.chg--; const d = v ? v.x - f.x : 0; if (v && Math.abs(d) < 90 && b.chg > 4 && r() < 0.3) b.chg = 2; return b.chg ? B.H | (d > 0 ? B.R : B.L) : 0; }
   if (!v) { if (Math.abs(f.x - home.x - home.w / 2) > 120) out |= f.x > home.x + home.w / 2 ? B.L : B.R; return flush(); }

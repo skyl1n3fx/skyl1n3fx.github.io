@@ -1,7 +1,7 @@
 // Simulación de la pelea. Pura: sin DOM ni reloj propio, 60 pasos por segundo.
 // stepFighter() solo toca a un luchador: así el invitado puede adelantar su propio movimiento
 // y volver a calcularlo cuando llega la verdad del anfitrión. Los choques los decide World.step().
-import { B, ST, BLAST, FIGHTERS, ATK, AI, SPEC, ITEMS, STAGES } from './data.js';
+import { B, ST, BLAST, FIGHTERS, ATK, AI, SPEC, ITEMS, STAGES, MV } from './data.js';
 
 export const DT = 1 / 60, G = 2200, FALL = 940, FAST = 1320, RUN = 385, MAX_ITEMS = 4;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sgn = v => v < 0 ? -1 : 1;
@@ -15,7 +15,7 @@ export const unpack = (a, f = {}) => { for (let i = 0; i < FIELDS.length; i++) f
 export function newFighter(id, k, x, y, lives) {
   return { id, k, x, y, px: x, py: y, vx: 0, vy: 0, fc: x > 0 ? -1 : 1, st: ST.FREE, t: 0, at: 0, gr: 0, pl: -1, dj: 1, ad: 1, inv: 0, hs: 0, hst: 0, pct: 0, lives, cd: 0, ch: 0, jb: 0, co: 0, drop: 0, prev: 0,
     hold: -1, by: -1, itk: 0, itu: 0, buf: 0, bt: 0, dc: 0, lc: 0, lg: 0, boost: 0, dx: 0, dy: 0, thr: 0, spin: 0, kos: 0,
-    mask: 0, mash: 0, last: -1, lastT: 0, body: 0, dealt: 0, falls: 0, outAt: 0 };
+    mask: 0, mash: 0, last: -1, lastT: 0, body: 0, dealt: 0, falls: 0, outAt: 0, doom: 0 };
 }
 
 export function platAt(p, tick) {
@@ -208,17 +208,19 @@ export function hitbox(f) {
   if (f.st === ST.ATK) {
     const a = ATK[f.at]; if (!a.r || f.t <= a.st || f.t > a.st + a.ac) return null;
     const ch = f.at === AI.cargado ? f.ch / 60 : 0;
-    return { x: f.x + f.fc * a.x * z, y: f.y + a.y * z, r: a.r * z * (1 + ch * 0.15), dmg: a.dmg * (1 + ch * 0.9), kb: a.kb + ch * 130, kg: a.kg * (1 + ch * 0.45), ang: a.ang, dir: f.fc, heavy: a.heavy };
+    return { x: f.x + f.fc * a.x * z, y: f.y + a.y * z, r: a.r * z * (1 + ch * 0.15), dmg: a.dmg * (1 + ch * 0.9), kb: a.kb + ch * 130, kg: a.kg * (1 + ch * 0.45), ang: a.ang, dir: f.fc, heavy: a.heavy, m: f.at };
   }
   if (f.st === ST.SPEC) {
-    if (f.k === 0 && f.t > 6 && f.t < 47) { const last = f.t > 38; return { x: f.x, y: f.y - 48, r: 58, dmg: last ? 6 : 2.5, kb: last ? 430 : 210, kg: last ? 620 : 20, ang: last ? 48 : 55, dir: f.fc, heavy: last }; }
-    if (f.k === 2 && f.thr === 1) return { x: f.x, y: f.y - 24, r: 46, dmg: 11, kb: 330, kg: 420, ang: -70, dir: f.fc, heavy: 1 };
-    if (f.k === 3 && f.t > 5 && f.t < 20) return { x: f.x + f.fc * 14, y: f.y - 46, r: 40, dmg: 10, kb: 400, kg: 640, ang: f.dy < 0 ? 72 : f.dy > 0 ? -60 : 34, dir: f.fc, heavy: 1 };
+    if (f.k === 0 && f.t > 6 && f.t < 47) { const last = f.t > 38; return { x: f.x, y: f.y - 48, r: 58, dmg: last ? 6 : 2.5, kb: last ? 430 : 210, kg: last ? 620 : 20, ang: last ? 48 : 55, dir: f.fc, heavy: last, m: MV.SPEC }; }
+    if (f.k === 2 && f.thr === 1) return { x: f.x, y: f.y - 24, r: 46, dmg: 11, kb: 330, kg: 420, ang: -70, dir: f.fc, heavy: 1, m: MV.SPEC + 2 };
+    if (f.k === 3 && f.t > 5 && f.t < 20) return { x: f.x + f.fc * 14, y: f.y - 46, r: 40, dmg: 10, kb: 400, kg: 640, ang: f.dy < 0 ? 72 : f.dy > 0 ? -60 : 34, dir: f.fc, heavy: 1, m: MV.SPEC + 3 };
   }
   return null;
 }
 const circRect = (x, y, r, rx, ry, rw, rh) => { const dx = x - clamp(x, rx, rx + rw), dy = y - clamp(y, ry, ry + rh); return dx * dx + dy * dy < r * r; };
 export const touches = (x, y, r, f) => { const c = FIGHTERS[f.k], h = f.st === ST.HURT && f.gr ? c.h * 0.6 : f.gr && f.prev & B.D && f.st === ST.FREE ? c.h * 0.7 : c.h; return circRect(x, y, r, f.x - c.w / 2, f.y - h, c.w, h); };
+const outside = f => f.x < BLAST.l || f.x > BLAST.r || f.y > BLAST.b || (f.y < BLAST.t && f.st === ST.HURT);
+export const KO_HS = 20, LAST_HS = 46; // cuadros que se detiene la acción en un remate
 export const playing = f => f.st !== ST.DEAD && f.st !== ST.OUT && f.st !== ST.RESP;
 
 export class World {
@@ -227,7 +229,7 @@ export class World {
     this.f = fighters.map((k, i) => newFighter(i, k, this.stage.spawns[i % 6], 0, lives));
     for (const f of this.f) { f.gr = 1; f.dx = this.stage.spawns[f.id % 6] * 0.4; }
     this.tanks = this.stage.tanks.map(() => 22); this.tankBack = this.stage.tanks.map(() => 0);
-    this.items = []; this.shots = []; this.nid = 1; this.nextItem = 320;
+    this.items = []; this.shots = []; this.nid = 1; this.nextItem = 320; this.freeze = 0;
   }
   rnd() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
   emit(t, id, x, y, a = 0, b = 0) { if (this.events.length < 90) this.events.push([t, id, Math.round(x), Math.round(y), a, b]); }
@@ -242,7 +244,7 @@ export class World {
 
   hit(v, h, by, stop = true) {
     if (v.inv > 0 || !playing(v)) return false;
-    const c = FIGHTERS[v.k], a = this.f[by], p = a ? FIGHTERS[a.k].pow : 1, boost = a && a.boost > 0 && h.heavy !== undefined ? 1.12 : 1;
+    const doomed = v.st === ST.HURT && v.doom, c = FIGHTERS[v.k], a = this.f[by], p = a ? FIGHTERS[a.k].pow : 1, boost = a && a.boost > 0 && h.heavy !== undefined ? 1.12 : 1;
     if (v.hold >= 0) this.release(v); if (v.st === ST.HELD) { const o = this.f[v.by]; if (o) { o.hold = -1; if (o.st === ST.HOLD) go(o, ST.FREE); } v.by = -1; }
     const dmg = h.dmg * p * 1.15; v.pct = Math.min(999, v.pct + dmg); if (a && a !== v) { a.dealt += dmg; v.last = by; v.lastT = 480; }
     let L = (h.kb + h.kg * 1.25 * v.pct / 100) * (h.fix ? 1 : p * boost) / c.weight, ang = h.ang;
@@ -251,20 +253,34 @@ export class World {
     const rad = ang * Math.PI / 180; go(v, ST.HURT); v.vx = Math.cos(rad) * L * h.dir; v.vy = -Math.sin(rad) * L; v.gr = 0; v.pl = -1; v.hst = Math.round(clamp(8 + L * 0.034, 10, 70)); v.fc = -h.dir || 1; v.ad = 1; v.dj = 1; v.body = h.body || 0; v.boost = 0; v.buf = 0;
     const hs = stop ? Math.round(clamp(3 + dmg * 0.55 + (L > 1150 ? 6 : 0), 3, 17)) : 3; v.hs = hs; if (a && stop) a.hs = hs;
     if (L > 760 && v.itk) this.dropItem(v);
-    this.emit('hit', v.id, h.x, h.y, Math.round(L), by); return true;
+    this.emit('hit', v.id, h.x, h.y, Math.round(L), by);
+    v.doom = a && a !== v && L > 700 && this.lethal(v) ? 1 : 0; if (v.doom && !doomed) this.finisher(v, a, h); // rematar a quien ya va volando no cuenta dos veces
+    return true;
+  }
+  // ¿Este golpe saca a la víctima aunque luche por volver? Se adelanta su vuelo en una copia.
+  lethal(v) {
+    const g = { ...v, hs: 0 }, w = { stage: this.stage, tick: this.tick, tanks: this.tanks, emit() {} }, back = v.vx > 0 ? B.L : B.R;
+    for (let i = 0; i < v.hst && g.st === ST.HURT; i++) { w.tick++; stepFighter(w, g, back); if (outside(g)) return true; if (this.stage.tanks.some((t, i) => this.tanks[i] > 0 && circRect(g.x, g.y - 45, 30, t.x - TANK.w / 2, t.y - TANK.h, TANK.w, TANK.h))) return false; }
+    return false;
+  }
+  // Remate: los dos se quedan clavados un instante. Si con él se acaba la pelea, se detiene toda la azotea.
+  finisher(v, a, h) {
+    const last = v.lives === 1 && this.f.every(o => o === v || o === a || o.st === ST.DEAD);
+    if (last) { this.freeze = LAST_HS; for (const o of this.f) o.hs = LAST_HS; } else { v.hs = Math.max(v.hs, KO_HS); if (a.hs) a.hs = Math.max(a.hs, KO_HS); }
+    this.emit('remate', v.id, h.x, h.y, a.id, (h.m || 0) + (last ? 100 : 0));
   }
 
   damageTank(i, d, by) {
     if (this.tanks[i] <= 0) return; this.tanks[i] -= d; const t = this.stage.tanks[i];
     if (this.tanks[i] > 0) return this.emit('tank', i, t.x, t.y - 50, 0);
     this.tanks[i] = 0; this.tankBack[i] = 1300; this.emit('water', i, t.x, t.y - 40, by);
-    for (const v of this.f) if (v.id !== by && Math.hypot(v.x - t.x, v.y - 40 - (t.y - 40)) < 210) this.hit(v, { dmg: 5, kb: 480, kg: 180, ang: 52, dir: sgn(v.x - t.x), x: v.x, y: v.y - 50, fix: 1 }, by, false);
+    for (const v of this.f) if (v.id !== by && Math.hypot(v.x - t.x, v.y - 40 - (t.y - 40)) < 210) this.hit(v, { dmg: 5, kb: 480, kg: 180, ang: 52, dir: sgn(v.x - t.x), x: v.x, y: v.y - 50, fix: 1, m: MV.TANK }, by, false);
     if (this.withItems && this.rnd() < 0.7) this.spawnItem([0, 1, 2, 3, 3][Math.floor(this.rnd() * 5)], t.x, t.y - 60, this.rnd() * 240 - 120, -620);
   }
   spawnItem(k, x, y, vx, vy) { if (this.items.length < 14) this.items.push({ id: this.nid++, k, x, y, vx, vy, r: 0, live: 0, by: -1, u: ITEMS[k].uses, t: 0 }); }
   boom(it) { // la piñata revienta: golpe en área y dulces
     this.emit('boom', it.by, it.x, it.y, 0); const I = ITEMS[1];
-    for (const v of this.f) if (v.id !== it.by && touches(it.x, it.y, 120, v)) this.hit(v, { dmg: I.dmg, kb: I.kb, kg: I.kg, ang: 50, dir: sgn(v.x - it.x), x: v.x, y: v.y - 50, heavy: 1 }, it.by, false);
+    for (const v of this.f) if (v.id !== it.by && touches(it.x, it.y, 120, v)) this.hit(v, { dmg: I.dmg, kb: I.kb, kg: I.kg, ang: 50, dir: sgn(v.x - it.x), x: v.x, y: v.y - 50, heavy: 1, m: MV.PINATA }, it.by, false);
     for (let i = 0; i < 5; i++) this.spawnItem(3, it.x, it.y - 10, (i - 2) * 130 + this.rnd() * 40, -520 - this.rnd() * 180);
   }
 
@@ -273,8 +289,8 @@ export class World {
     for (const f of this.f) stepFighter(this, f, inputs[f.id] | 0);
     for (const f of this.f) if (playing(f)) { this.act(f); if (f.lastT > 0 && !--f.lastT) f.last = -1; if (f.body > 0) this.bodyHit(f); }
     for (const f of this.f) { const v = f.hold >= 0 ? this.f[f.hold] : null; if (v) { v.px = v.x; v.py = v.y; v.x = f.x + f.fc * 4; v.y = f.y - FIGHTERS[f.k].h * 0.92; v.vx = v.vy = 0; v.gr = 0; v.fc = f.fc; } }
-    this.stepShots(); this.stepItems(); this.stepTanks();
-    for (const f of this.f) if (playing(f) && f.st !== ST.HELD && (f.x < BLAST.l || f.x > BLAST.r || f.y > BLAST.b || (f.y < BLAST.t && f.st === ST.HURT))) this.ko(f);
+    if (this.freeze > 0) this.freeze--; else { this.stepShots(); this.stepItems(); this.stepTanks(); }
+    for (const f of this.f) if (playing(f) && f.st !== ST.HELD && outside(f)) this.ko(f);
   }
 
   ko(f) {
@@ -303,7 +319,7 @@ export class World {
       if (f.st === ST.HOLD && f.t + v.mash > 62 + Math.min(60, v.pct * 0.4)) { this.emit('escape', v.id, v.x, v.y, 0); this.release(f); }
       else if (f.st === ST.ATK && f.at === AI.tiro && f.t >= 7) {
         f.hold = -1; v.by = -1; v.st = ST.FREE; v.inv = 0; const th = [[42, 1, 9, 470, 560], [42, -1, 10, 500, 600], [86, 1, 8, 520, 520], [74, 1, 12, 380, 330]][f.thr] || [42, 1, 9, 470, 560];
-        if (f.thr === 1) f.fc *= -1; v.x = f.x + f.fc * (f.thr < 2 ? 34 : 6); this.hit(v, { ang: th[0], dir: f.fc, dmg: th[2], kb: th[3], kg: th[4], x: v.x, y: v.y - 40, body: 34 }, f.id); this.emit('throw', f.id, f.x, f.y - 80, f.thr);
+        if (f.thr === 1) f.fc *= -1; v.x = f.x + f.fc * (f.thr < 2 ? 34 : 6); this.hit(v, { ang: th[0], dir: f.fc, dmg: th[2], kb: th[3], kg: th[4], x: v.x, y: v.y - 40, body: 34, m: MV.THROW }, f.id); this.emit('throw', f.id, f.x, f.y - 80, f.thr);
       } else if (f.st !== ST.HOLD && f.st !== ST.ATK) this.release(f);
     }
     if (f.st === ST.ATK && f.at === AI.arroja && f.t === 6 && f.itk && !f.hs) {
@@ -311,12 +327,12 @@ export class World {
       this.items.push({ id: this.nid++, k: f.itk - 1, x: f.x + f.fc * 30, y: f.y - 80, vx: vx * s + f.vx * 0.3, vy: vy * s, r: 0, live: 1, by: f.id, u: f.itu - 1, t: 0 }); f.itk = 0; f.itu = 0; this.emit('throw', f.id, f.x, f.y - 80, 9);
     }
     if (f.st === ST.SPEC && f.k === 1 && f.t === 10 && !f.hs) { this.shots.push({ id: this.nid++, x: f.x + f.fc * 34, y: f.y - 66, vx: f.fc * 840, vy: 0, by: f.id, own: f.id, t: 0, mask: 0 }); this.emit('throw', f.id, f.x, f.y - 66, 8); }
-    if (f.st === ST.SPEC && f.k === 2 && f.thr === 2 && f.t === 63) { f.t++; this.emit('vapor', f.id, f.x, f.y, 0); for (const v of this.f) if (v !== f && !(f.mask & 1 << v.id) && Math.abs(v.x - f.x) < 175 && Math.abs(v.y - f.y) < 90) this.hit(v, { dmg: 12, kb: 430, kg: 560, ang: 62, dir: sgn(v.x - f.x), x: v.x, y: v.y - 30, heavy: 1 }, f.id); this.stage.tanks.forEach((t, i) => { if (Math.abs(t.x - f.x) < 150 && Math.abs(t.y - f.y) < 60) this.damageTank(i, 30, f.id); }); }
+    if (f.st === ST.SPEC && f.k === 2 && f.thr === 2 && f.t === 63) { f.t++; this.emit('vapor', f.id, f.x, f.y, 0); for (const v of this.f) if (v !== f && !(f.mask & 1 << v.id) && Math.abs(v.x - f.x) < 175 && Math.abs(v.y - f.y) < 90) this.hit(v, { dmg: 12, kb: 430, kg: 560, ang: 62, dir: sgn(v.x - f.x), x: v.x, y: v.y - 30, heavy: 1, m: MV.SPEC + 2 }, f.id); this.stage.tanks.forEach((t, i) => { if (Math.abs(t.x - f.x) < 150 && Math.abs(t.y - f.y) < 60) this.damageTank(i, 30, f.id); }); }
   }
 
   bodyHit(f) { // un cuerpo lanzado también golpea
     f.body--; if (f.st !== ST.HURT) { f.body = 0; return; } if (f.hs) return;
-    for (const v of this.f) if (v !== f && v.id !== f.last && touches(f.x, f.y - 45, 34, v)) { const by = f.last; f.body = 0; if (this.hit(v, { dmg: 6, kb: 360, kg: 260, ang: 45, dir: sgn(f.vx), x: v.x, y: v.y - 50 }, by, false)) f.vx *= 0.4; return; }
+    for (const v of this.f) if (v !== f && v.id !== f.last && touches(f.x, f.y - 45, 34, v)) { const by = f.last; f.body = 0; if (this.hit(v, { dmg: 6, kb: 360, kg: 260, ang: 45, dir: sgn(f.vx), x: v.x, y: v.y - 50, m: MV.BODY }, by, false)) f.vx *= 0.4; return; }
   }
 
   stepShots() {
@@ -324,7 +340,7 @@ export class World {
       s.t++; const o = this.f[s.own];
       if (s.t < 26) s.vx *= 0.985; else if (o && playing(o)) { const dx = o.x - s.x, dy = o.y - 55 - s.y, n = Math.hypot(dx, dy) || 1; if (s.t === 26) s.mask = 0; s.vx = appr(s.vx, dx / n * 900, 70); s.vy = appr(s.vy, dy / n * 900, 70); if (n < 42 && s.t > 32) { s.t = 999; o.cd = Math.min(o.cd, 40); this.emit('pick', o.id, o.x, o.y - 60, 9); } }
       s.x += s.vx * DT; s.y += s.vy * DT;
-      for (const v of this.f) if (v.id !== s.by && v.id !== s.own && !(s.mask & 1 << v.id) && touches(s.x, s.y, 20, v)) { s.mask |= 1 << v.id; this.hit(v, { dmg: 8, kb: 340, kg: 460, ang: 42, dir: sgn(s.vx), x: s.x, y: s.y }, s.by, false); }
+      for (const v of this.f) if (v.id !== s.by && v.id !== s.own && !(s.mask & 1 << v.id) && touches(s.x, s.y, 20, v)) { s.mask |= 1 << v.id; this.hit(v, { dmg: 8, kb: 340, kg: 460, ang: 42, dir: sgn(s.vx), x: s.x, y: s.y, m: MV.SPEC + 1 }, s.by, false); }
       this.stage.tanks.forEach((t, i) => { if (this.tanks[i] > 0 && !(s.mask & 1 << 8 + i) && circRect(s.x, s.y, 18, t.x - TANK.w / 2, t.y - TANK.h, TANK.w, TANK.h)) { s.mask |= 1 << 8 + i; this.damageTank(i, 8, s.by); } });
     }
     this.shots = this.shots.filter(s => s.t < 170);
@@ -345,7 +361,7 @@ export class World {
       }
       if (it.live) for (const v of this.f) if (v.id !== it.by && touches(it.x, it.y, I.r, v)) {
         if (it.k === 1) { it.t = 1e4; this.boom(it); break; }
-        if (this.hit(v, { dmg: I.dmg, kb: I.kb, kg: I.kg, ang: 44, dir: sgn(it.vx), x: it.x, y: it.y, heavy: 1 }, it.by, false)) { it.live = 0; it.vx *= -0.25; it.vy = -420; if (it.u <= 0) { it.t = 1e4; this.emit('break', it.k, it.x, it.y, 0); } break; }
+        if (this.hit(v, { dmg: I.dmg, kb: I.kb, kg: I.kg, ang: 44, dir: sgn(it.vx), x: it.x, y: it.y, heavy: 1, m: it.k ? MV.ESCALERA : MV.SILLA }, it.by, false)) { it.live = 0; it.vx *= -0.25; it.vy = -420; if (it.u <= 0) { it.t = 1e4; this.emit('break', it.k, it.x, it.y, 0); } break; }
       }
       if (it.live) this.stage.tanks.forEach((t, i) => { if (this.tanks[i] > 0 && it.live && circRect(it.x, it.y, I.r, t.x - TANK.w / 2, t.y - TANK.h, TANK.w, TANK.h)) { this.damageTank(i, 30, it.by); it.vx *= -0.3; it.live = 0; if (it.k === 1) { it.t = 1e4; this.boom(it); } } });
       if (it.k === 3 && it.t > 24) for (const v of this.f) if (playing(v) && touches(it.x, it.y, 18, v)) { v.pct = Math.max(0, v.pct - 7); it.t = 1e4; this.emit('candy', v.id, it.x, it.y, 0); break; }

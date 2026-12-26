@@ -127,7 +127,8 @@ export class Puppet {
     const mid = -b.hip - 8; g.translate(0, mid); g.rotate(this.rot * this.fc); g.translate(0, -mid); g.scale(this.flip * this.ex, this.ey);
     g.lineJoin = g.lineCap = 'round';
     if (o.sil) { this.parts(g, z, b, 2, o.sil); g.restore(); return; }
-    if (!o.noHalo) this.parts(g, z, b, 1, o.halo || PAPER);
+    if (o.mine) { this.hw = 16; this.parts(g, z, b, 1, INK); this.hw = 11; } // el tuyo: borde amarillo grueso con filo negro
+    if (!o.noHalo) this.parts(g, z, b, 1, o.halo || PAPER); this.hw = 6.5;
     this.parts(g, z, b, 0);
     if (o.flash) { g.globalAlpha = o.flash; this.parts(g, z, b, 2, PAPER); g.globalAlpha = 1; }
     g.restore();
@@ -146,7 +147,7 @@ export class Puppet {
   parts(g, z, b, mode, col) {
     const p = this.p, K = this.k, halo = mode === 1, sil = mode === 2;
     const cap = (a, r1, c, r2) => { const dx = c[0] - a[0], dy = c[1] - a[1], d = Math.hypot(dx, dy) || .01, an = Math.atan2(dy, dx), be = Math.acos(clamp((r1 - r2) / d, -1, 1)); g.moveTo(a[0] + r1 * cos(an + be), a[1] + r1 * sin(an + be)); g.arc(a[0], a[1], r1, an + be, an - be + PI * 2); g.arc(c[0], c[1], r2, an - be, an + be); g.closePath(); };
-    const paint = (fill, path, lw = 5) => { g.beginPath(); path(); if (sil) { g.fillStyle = col; g.fill(); return; } g.strokeStyle = halo ? col : INK; g.lineWidth = halo ? lw + 6.5 : lw; g.stroke(); if (!halo) { g.fillStyle = fill; g.fill(); } };
+    const paint = (fill, path, lw = 5) => { g.beginPath(); path(); if (sil) { g.fillStyle = col; g.fill(); return; } g.strokeStyle = halo ? col : INK; g.lineWidth = halo ? lw + (this.hw || 6.5) : lw; g.stroke(); if (!halo) { g.fillStyle = fill; g.fill(); } };
     const shade = (path, x, y, w, h) => { if (mode) return; g.save(); g.beginPath(); path(); g.clip(); g.fillStyle = dots(g, INK, 4.2, 1.05); g.fillRect(x, y, w, h); g.restore(); };
     const leg = (hp, kn, ft, ta, far) => {
       const skin = K === 2 ? p.a : K === 1 ? p.s : K === 3 ? p.a : p.s, tights = K === 0 ? p.a : skin;

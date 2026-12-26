@@ -24,6 +24,7 @@
     <button id="b-crear">Crear sala</button>
     <button id="b-codigo">Entrar con código</button>
     <button id="b-solo">Solo con bots</button>
+    <button id="b-entreno">Entrenar<span> un minuto</span></button>
   </nav>
   <form id="f-codigo" hidden><label for="codigo">Código de la sala</label><input id="codigo" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 letras"><button>Entrar</button></form>
   <p id="aviso" role="status"></p>
@@ -39,15 +40,15 @@
     <div class="col quienes"><div id="s-elenco" class="elenco" role="radiogroup" aria-label="Tu luchador"></div>
       <div class="ficha"><h3 id="s-nombre"></h3><p id="s-bio"></p><p id="s-esp"></p><dl id="s-stats"></dl></div></div>
     <div class="col reglas"><fieldset id="s-azotea"><legend>Vota la azotea</legend></fieldset><fieldset id="s-reglas"><legend>Reglas de la casa</legend></fieldset></div>
-    <div class="col listo"><button id="b-listo" class="grande">¡Listo!</button><p id="s-espera"></p><button id="b-salir1" class="texto">Volver al cartel</button></div>
+    <div class="col listo"><button id="b-listo" class="grande">¡Listo!</button><p id="s-espera"></p><button id="b-salir1" data-atras class="texto">Volver al cartel</button></div>
   </div>
 </section>
 
-<section id="pelea" aria-label="Marcador"><div id="reloj"></div><div id="placas"></div><div id="ayuda"></div><button id="b-pausa" aria-label="Pausa"><i></i><i></i></button></section>
+<section id="pelea" aria-label="Marcador"><div id="reloj"></div><div id="placas"></div><div id="ayuda"></div><div id="leccion" hidden><p id="l-num"></p><h3 id="l-titulo"></h3><p id="l-como"></p><button id="b-saltar" class="texto">Saltar esta prueba</button></div><button id="b-pausa" aria-label="Pausa"><i></i><i></i></button></section>
 <p id="nota" role="status"></p>
 <div id="grito" aria-live="polite"></div>
 
-<section id="final" class="cartel" aria-label="Resultado"><p class="antes">Se acabó la función</p><h2 id="r-quien"></h2><p id="r-kao"></p><p id="r-frase"></p><table><thead><tr><th></th><th>Fuera</th><th>Caídas</th><th>Daño</th></tr></thead><tbody id="r-tabla"></tbody></table><button id="b-otra" class="grande">¡Revancha!</button><p id="r-falta" role="status"></p><p id="r-sig"></p><button id="b-salir2" class="texto">Volver al cartel</button></section>
+<section id="final" class="cartel" aria-label="Resultado"><p class="antes">Se acabó la función</p><h2 id="r-quien"></h2><p id="r-kao"></p><p id="r-frase"></p><table><thead><tr><th></th><th>Fuera</th><th>Caídas</th><th>Daño</th></tr></thead><tbody id="r-tabla"></tbody></table><button id="b-otra" class="grande">¡Revancha!</button><p id="r-falta" role="status"></p><button id="b-nivel" class="texto" hidden></button><p id="r-sig"></p><button id="b-salir2" data-atras class="texto">Volver al cartel</button></section>
 
 <div id="tactil" aria-hidden="true"><div class="palanca"><i></i></div><div class="botones"><button data-b="S">Especial</button><button data-b="E">Esquive</button><button data-b="G">Agarre</button><button data-b="J">Salto</button><button data-b="H">Golpe</button></div></div>
 
