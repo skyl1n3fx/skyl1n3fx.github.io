@@ -1,13 +1,15 @@
 // Une todo: escena, cámara, entrada, sesión de red e interfaz.
 import * as T from 'three';
-import { R, PAINT, COL } from './look.js';
+import { R, PAINT, COL, SKIN } from './look.js';
 import { Planet, sky } from './planet.js';
 import { Drop } from './drops.js';
 import { Fx } from './fx.js';
 import { Hud, $ } from './hud.js';
 import { Input } from './input.js';
 import { Mirror } from './mirror.js';
-import { sphere, speedOf, cleanName, TURN, DASH_T, DASH_CD, BRUSH, WIDE, FL, KIND, EMOTES, ITEMS } from './match.js';
+import { WORLDS, after } from './worlds.js';
+import { foresee, middle, REACH } from './foresee.js';
+import { sphere, speedOf, CAP_MAX, SPEED, cleanName, TURN, DASH_T, DASH_CD, BRUSH, WIDE, FL, KIND, EMOTES, ITEMS } from './match.js';
 import { advance, angle, cross, dot, mix, norm, tangent } from './sphere.js';
 import * as net from './net.js';
 import * as snd from './audio.js';
@@ -37,17 +39,18 @@ function size() { gl.setPixelRatio(pr); gl.setSize(innerWidth, innerHeight, fals
 
 // ---------- Sesión ----------
 let ses = null, mir = new Mirror(), mode = 'menu', busy = 0, drops = new Map(), pred = new Map();
-const me = { p: [0, 1, 0], f: [1, 0, 0], life: 0, dash: 0, cd: 0, splat: false, tile: 0, turn: 0, speed: 0, send: 0, combo: 0, comboAt: 0, first: false };
+const me = { p: [0, 1, 0], f: [1, 0, 0], life: 0, dash: 0, cd: 0, splat: false, tile: 0, turn: 0, speed: 0, send: 0, combo: 0, comboAt: 0, first: false, air: false };
+let bet = null, betAt = 0, betK = 0, betSide = 0, betNew = 0, hops = [];
 let paused = false, shake = 0, endAt = 0, spin = 0, popAt = [];
-const who = () => ({ name: cleanName(set.name || 'Gota'), c: set.c });
+const who = () => ({ name: cleanName(set.name || 'Gota'), c: set.c, world: mode === 'menu' && mir.players.size ? mir.world.id : set.played % WORLDS.length }); // se juega en el planeta que se ve en el menú
 const mine = () => mir.me?.c ?? set.c;
 
 function begin(s, m) {
   ses?.close(); ses = s; mode = m; paused = false; pred.clear(); for (const d of drops.values()) d.dispose(scene); drops.clear(); hud.clear();
   mir = new Mirror(event); s.onmsg = x => { try { mir.recv(x, now()); } catch (e) { console.warn('mensaje ignorado', e.message); } }; s.onclose = lost; s.start();
-  document.body.dataset.mode = m; document.body.dataset.phase = ''; if (m === 'game') { input.reset(); hud.veil(null); hud.room(s.code); hud.color(mine()); hud.legend(); me.first = !set.played; tip(set.played < 2 ? 0 : 9); } else { hud.room(null); hud.color(set.c); }
+  document.body.dataset.mode = m; hops = []; noBet(); if (m === 'game') { input.reset(); hud.veil(null); hud.room(s.code); hud.color(mine()); hud.legend(); me.first = !set.played; tip(set.played < 2 ? 0 : 9); if (mir.phase === 'ready') hud.planet(mir.world); } else { hud.room(null); hud.color(set.c); }
 }
-const menu = () => { busy++; begin(net.localSession(null, { size: 8 }), 'menu'); $('result').hidden = true; if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+const menu = () => { busy++; begin(net.localSession(null, { size: 8, world: set.played % WORLDS.length }), 'menu'); $('result').hidden = true; if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
 const solo = (seed) => begin(net.localSession(who(), { seed }), 'game');
 async function connect(job, text, onfail) {
   const id = ++busy; snd.unlock(); hud.veil('dWait'); $('waitText').textContent = text;
@@ -56,14 +59,14 @@ async function connect(job, text, onfail) {
 }
 const noNet = () => { solo(); hud.toast('No hay conexión con otros jugadores: juegas con bots. (^_^;)'); };
 async function lost() { // el anfitrión se fue: seguimos con el planeta como estaba
-  const old = ses, seed = mir.phase === 'play' ? { map: mir.map(), left: mir.left } : null, c = mine(), id = ++busy; hud.toast('El anfitrión se fue. Buscando relevo…'); ses = null;
+  const old = ses, seed = mir.phase === 'play' ? { map: mir.map(), left: mir.left, world: mir.world.id } : { world: mir.world.id }, c = mine(), id = ++busy; hud.toast('El anfitrión se fue. Buscando relevo…'); ses = null;
   try { const s = await net.rejoin(old, { ...who(), c }, seed); if (id !== busy) return s.close(); begin(s, 'game'); hud.toast(s.host ? 'Ahora la sala vive en tu navegador.' : 'Seguimos jugando.'); }
   catch { if (id === busy) { begin(net.localSession({ ...who(), c }, { seed }), 'game'); hud.toast('Se cortó la conexión: sigues con bots. (^_^;)'); } }
 }
 
 // ---------- Sucesos de la partida ----------
 const TIPS = ['Traza un círculo hasta tocar tu pintura: lo de adentro será tuyo.', 'Bien. Ahora embiste a un rival con Espacio.', '']; let tipN = 9;
-function tip(n) { if (mode !== 'game') return; tipN = n; hud.tip(n < 2 ? (n === 1 && document.body.classList.contains('touch') ? 'Bien. Ahora embiste a un rival con el botón grande.' : TIPS[n]) : ''); }
+function tip(n) { if (mode !== 'game') return; tipN = n; if (mir.phase !== 'ready') hud.tip(n < 2 ? (n === 1 && document.body.classList.contains('touch') ? 'Bien. Ahora embiste a un rival con el botón grande.' : TIPS[n]) : ''); }
 const spot = p => { const near = clamp(1.12 - angle(p, focus.p) * 0.75, 0, 1); return [near, dot(p, right()) * 1.4]; };
 const right = () => cross(focus.f, focus.p);
 const sound = (name, x, p) => { if (mode === 'menu') return; if (!p) return snd.play(name, x); const [n, pan] = spot(p); snd.play(name, x, n * 0.7, pan); };
@@ -72,15 +75,15 @@ const named = id => mir.players.get(id);
 
 function event(type, x) {
   switch (type) {
-    case 'hi': document.body.dataset.phase = mir.phase; planet.load(mir.owner); syncDrops(); if (mir.me && mir.phase !== 'ready') { focus.p = mir.me.p; focus.f = mir.me.f; } if (mir.phase === 'end') result(); else $('result').hidden = true; introAt = mir.phase === 'ready' ? now() : -9; break;
+    case 'hi': document.body.dataset.phase = mir.phase; planet.load(mir.owner, mir.world); skin(true); syncDrops(); if (mir.me && mir.phase !== 'ready') { focus.p = mir.me.p; focus.f = mir.me.f; } if (mir.phase === 'end') result(); else $('result').hidden = true; introAt = mir.phase === 'ready' ? now() : -9; break;
     case 'roster': syncDrops(); guests(); break;
-    case 'wait': if (mode === 'game' && !ses?.host) hud.tip('Ya estás en la sala. Falta que su anfitrión empiece.'); break;
+    case 'wait': if (mode === 'game' && !ses?.host) hud.tip(''), hud.tip('Ya estás en la sala. Falta que su anfitrión empiece.'); break;
     case 'again': if (x.of > 1) hud.votes = `, o ya mismo si todos quieren (${x.n} de ${x.of})`; break;
     case 'spawn': if (x.id === mir.id) { me.p = x.p; me.f = x.f; me.life = x.life; me.tile = sphere.nearest(x.p, me.tile); me.splat = false; me.dash = 0; } break;
     case 'phase':
       syncDrops(); snd.setTense(false); document.body.dataset.phase = x;
-      if (x === 'ready') { tip(tipN); planet.wave(sphere.dirs.keys(), sphere.nearest(me.p), 0, 3); pred.clear(); $('result').hidden = true; introAt = now(); me.cd = 0; hud.legend(); }
-      else if (x === 'play') { sound('go'); hud.count('¡Ya!'); }
+      if (x === 'ready') { hud.tip(''); noBet(); hops = []; planet.arrive(mir.world, sphere.nearest(mode === 'game' ? me.p : focus.p)); skin(false); if (mode === 'game') { hud.planet(mir.world); sound('fly'); } pred.clear(); $('result').hidden = true; introAt = now(); me.cd = 0; hud.legend(); }
+      else if (x === 'play') { sound('go'); hud.count('¡Ya!'); hud.planet(null); tip(tipN); for (const d of drops.values()) d.kick(6); }
       else result();
       break;
     case 'paint': paint(x); break;
@@ -94,26 +97,30 @@ function event(type, x) {
       if (x.type === 2) { fx.burst(at, COL[p.c], 70, 11, 0.24); sound('bomb', 0, own ? null : at); bump(own ? 0.7 : 0.6 * spot(at)[0]); }
       if (own) hud.word(['Brocha ancha', 'Turbo', 'Bomba', 'Escudo'][x.type]); break;
     }
-    case 'emote': hud.emote(x.id, EMOTES[x.i]); sound('emote', 0, x.id === mir.id ? null : named(x.id).p); drops.get(x.id)?.kick(4); break;
+    case 'emote': hud.emote(x.id, EMOTES[x.i]); sound('emote', named(x.id).c + x.i * 8, x.id === mir.id ? null : named(x.id).p); drops.get(x.id)?.kick(4); break;
     case 'big': hud.word('Lazo muy grande', 'el máximo son 160 losetas'); sound('big'); break;
   }
 }
 const WHITE = new T.Color('#fffaf0');
 function paint({ o, kind, from, tiles }) {
   if (kind === KIND.trail) { for (const i of tiles) planet.set(i, o); return; }
+  if (document.hidden) { for (const i of tiles) planet.set(i, o, 3); return; }
   planet.wave(tiles, from, o, kind); if (kind === KIND.fade || !o || document.hidden) return;
   const own = o === mine() + 1 && mode === 'game', at = sphere.dirs[from];
   if (kind === KIND.loop && tiles.length >= 6) {
-    const c = sphere.dirs[tiles[tiles.length >> 1]]; sound('loop', tiles.length, own ? null : c);
-    for (let i = 0; i < tiles.length; i += Math.max(2, Math.ceil(tiles.length / 26))) popAt.push({ at: now() + angle(at, sphere.dirs[tiles[i]]) * 0.8 + 0.3, tile: tiles[i], c: o - 1 });
-    if (own) { hud.pop('+' + tiles.length, tiles.length > 90 ? '¡Qué mordisco!' : tiles.length > 45 ? 'Buen lazo' : ''); bump(Math.min(0.5, tiles.length / 160)); if (tipN === 0) tip(1); }
+    const c = sphere.dirs[middle(tiles)], worth = tiles.reduce((s, i) => s + mir.world.w[i], 0), author = [...mir.players.values()].find(p => p.c === o - 1);
+    if (tiles.length > 18) { const f = clamp(tiles.length / 150, 0.2, 1) * (calm.matches ? 0.4 : 1); planet.shock(at, f); for (const p of mir.players.values()) if (p !== author) { const a = angle(p.p, at); if (a < 0.9) hops.push({ at: now() + a / 1.7, id: p.id, v: 9 * f * (1 - a) }); } }
+    if (author && tiles.length > 14) drops.get(author.id)?.cheer(tiles.length / 90);
+    sound('loop', worth, own ? null : c);
+    for (let i = 0; i < tiles.length; i += Math.max(2, Math.ceil(tiles.length / 34))) popAt.push({ at: now() + angle(at, sphere.dirs[tiles[i]]) * 0.8 + 0.3, tile: tiles[i], c: o - 1 });
+    if (own) { noBet(); hud.tally(worth, worth > tiles.length * 1.5 ? 'Con oro' : tiles.length > 90 ? '¡Qué mordisco!' : tiles.length > 45 ? 'Buen lazo' : '', snd.loopSteps(worth) * snd.LOOP_STEP); bump(Math.min(0.5, tiles.length / 160)); if (tipN === 0) tip(1); }
   } else if (kind === KIND.blast) { sound('burst', 0, own ? null : at); }
 }
 function splat({ v, by, how }) {
   const a = named(v), b = named(by), col = COL[b.c]; fx.burst(a.p, col, 46, 9, 0.2); fx.burst(a.p, COL[a.c], 18, 6, 0.15); drops.get(v)?.kick(-9); hud.emoteOff(v);
   if (mode === 'game') hud.feed(b, a, how);
   if (v === mir.id) { me.splat = true; me.dash = 0; sound('ouch'); bump(1); hud.splash(PAINT[b.c].hex); hud.word('¡Salpicada!', 'por ' + b.name); }
-  else if (by === mir.id) { sound('splat'); bump(0.55); hud.word(how === 'lazo' ? '¡Atrapado!' : '¡Splash!', a.name); stop = 0.07; if (tipN <= 1) { tip(9); } }
+  else if (by === mir.id) { sound('splat'); drops.get(by)?.cheer(0.3); bump(0.55); hud.word(how === 'lazo' ? '¡Atrapado!' : '¡Splash!', a.name); stop = 0.07; if (tipN <= 1) { tip(9); } }
   else sound('splat', 0, a.p);
 }
 let stop = 0; const bump = v => { if (set.shake && !calm.matches && mode === 'game') shake = Math.max(shake, v); };
@@ -132,12 +139,12 @@ function drive(dt) {
   const em = input.takeEmote(); if (em !== null && !locked) ses.send({ t: 'e', i: em });
   let v = 0;
   if (!locked && !me.splat) {
-    const g = mir.owner[me.tile], own = planet.vis[me.tile] === p.c + 1; if (mir.phase === 'play') v = speedOf({ dash: me.dash > 0, turbo: fl & FL.turbo, brake, ground: own && g === p.c + 1 ? 1 : g && !own ? -1 : 0 });
+    const over = mir.world.hole[me.tile], g = mir.owner[me.tile], own = planet.vis[me.tile] === p.c + 1; if (mir.phase === 'play') v = speedOf({ dash: me.dash > 0, turbo: fl & FL.turbo, brake, ground: over ? 1 : own && g === p.c + 1 ? 1 : g && !own ? -1 : 0 });
     advance(me, me.turn * TURN * (me.dash > 0 ? 0.35 : 1) * dt, v * dt);
     if (v) { // pinta ya, sin esperar al anfitrión
-      me.tile = sphere.nearest(me.p, me.tile); let fresh = 0;
+      me.tile = sphere.nearest(me.p, me.tile); let fresh = 0; const air = !!mir.world.hole[me.tile]; if (air !== me.air) { me.air = air; sound(air ? 'air' : 'land'); drops.get(mir.id)?.kick(air ? 5 : -6); if (!air) fx.burst(me.p, WHITE, 8, 3.5, 0.09); }
       for (const t of sphere.within(me.p, fl & FL.wide ? WIDE : BRUSH, me.tile)) if (planet.set(t, p.c + 1)) { pred.set(t, now() + 1); fresh++; }
-      if (fresh && now() > me.comboAt) { me.combo = now() - me.comboAt < 0.35 ? (me.combo + 1) % 12 : 0; me.comboAt = now() + 0.11; sound('blip', me.combo % 6); }
+      if (fresh && now() > me.comboAt) { me.combo = now() - me.comboAt < 0.35 ? (me.combo + 1) % 12 : 0; me.comboAt = now() + 0.11; sound('blip', bet ? 1 + betK * 9 : me.combo % 5); } // la escala sube a medida que se acerca el cierre
     }
     if ((me.send += dt) > 1 / 32) { me.send = 0; ses.send({ t: 's', l: me.life, p: me.p.map(r5), f: me.f.map(r5), b: brake ? 1 : 0 }); }
     if (me.dash > 0) { me.dash -= dt; if (Math.random() < 0.8) fx.one(me.p, R + 0.3, [0, 1, 2].map(i => me.p[i] * 2 - me.f[i] * 5 + (Math.random() - 0.5) * 3), 0.12, COL[p.c], 1); }
@@ -146,15 +153,30 @@ function drive(dt) {
 }
 const r5 = v => Math.round(v * 1e5) / 1e5;
 
+// ---------- Promesa de lazo ----------
+const noBet = () => { bet = null; betK = 0; planet.promise(null, 0); fx.trail(null); hud.bet(null); };
+function promise(t) {
+  if (mode !== 'game' || mir.phase !== 'play' || !mir.me || me.splat || paused) { if (bet) noBet(); return; }
+  if (t > betAt) {
+    betAt = t + 0.08; const wide = mir.me.fl & FL.wide; planet.mine = mine(); planet.u.uMine.value.copy(COL[mine()]);
+    const n = foresee({ p: me.p, f: me.f, tile: me.tile, turn: me.turn }, { owner: planet.vis, me: mine() + 1, world: mir.world, brush: wide ? WIDE : BRUSH, cap: CAP_MAX, bend: TURN / SPEED * 0.92, side: betSide });
+    if (n) { const sum = n.tiles.reduce((s, i) => s + mir.world.w[i], 0); if (!bet && t - betNew > 0.8) { sound('bet', sum); betNew = t; } else if (bet) betNew = t; bet = { ...n, sum, mid: sphere.dirs[middle(n.tiles)], ttl: t + 0.22 }; betSide = n.side || Math.sign(me.turn); }
+    else if (bet && t > bet.ttl) noBet();
+    if (bet) { const k = clamp(1 - bet.len / REACH, 0, 1); betK = n ? k * (bet.sure ? 1 : 0.6) : betK; planet.promise(bet.tiles, betK); }
+  }
+  if (bet) { fx.trail(bet.path.filter((_, i) => i % 2 || i === bet.path.length - 1), COL[mine()], t, bet.sure ? 1 : 0.75); hud.bet(bet.mid, bet.sum, betK, cam); }
+}
+function skin(now) { const s = SKIN[mir.world.id]; heaven.world(mir.world, now); hemi.groundColor.set(s.ground); $('worldName').textContent = mir.world.name; }
+
 // ---------- Cámara ----------
 const focus = { p: [0, 0.3, 1], f: [0, 1, 0] }; let introAt = -9; const rig = { h: 8, b: 12, look: 0.5, ahead: 0, mid: 0, off: 0.22, offY: 0, yaw: 0, fov: 50, snap: true };
 function camera(dt, t) {
   const tall = innerWidth < innerHeight, small = !tall && innerHeight < 480; let goal, tp = me.p, tf = me.f, kp = 14, kf = 4.2;
   if (mode === 'menu') {
     const q = [...mir.players.values()].find(p => p.c === set.c); if (q) { tp = q.p; tf = q.f; } kp = 5; kf = 0.7; spin += dt * 0.12;
-    goal = { h: tall ? 7 : 4.6, b: tall ? 11 : 9.2, look: tall ? -1.9 : -1.3, ahead: 0, mid: 0, off: tall ? 0 : 0.24, offY: 0, yaw: Math.sin(spin) * 0.6 + 2.6, fov: 46 };
+    goal = { h: tall ? 7 : 4.6, b: tall ? 11 : 9.2, look: tall ? (innerHeight < 740 ? -3.7 : -1.9) : -1.3, ahead: 0, mid: 0, off: tall ? 0 : 0.24, offY: 0, yaw: Math.sin(spin) * 0.6 + 2.6, fov: 46 };
   } else if (mir.phase === 'end') { const w = mir.ranking()[0]; if (w) { tp = w.p; tf = endF; } spin += dt * 0.12; kp = 1.6; const far = clamp((t - endAt) / 2.2, 0, 1); goal = { h: tall ? 27 : small ? 14 : 12, b: tall ? 50 : small ? 33 : 29, look: 0, ahead: 0, mid: 1, off: tall ? 0 : (small ? -0.24 : -0.17) * far, offY: tall ? 0.215 * far : -0.07, yaw: spin, fov: 48 }; }
-  else { const k = clamp((t - introAt - 0.6) / 2.1, 0, 1), e = k * k * (3 - 2 * k); spin = 0; goal = { h: (tall ? 6.6 : 5.7) * e + 1.7 * (1 - e), b: (tall ? 6.6 : 6) * e + 4.4 * (1 - e), look: 0.9 - 1.8 * e, ahead: 1.8 * e, mid: 0, off: 0, offY: 0, yaw: 2.7 * (1 - e), fov: (tall ? 70 : 60) + (me.dash > 0 ? 9 : mir.me?.fl & FL.turbo ? 5 : 0), hard: k < 1 }; }
+  else { const k = clamp((t - introAt - 1.5) / 2, 0, 1), e = k * k * (3 - 2 * k); spin = 0; goal = { h: (tall ? 6.6 : 5.7) * e + 1.7 * (1 - e), b: (tall ? 6.6 : 6) * e + 4.4 * (1 - e), look: 1.9 - 2.8 * e, ahead: 1.8 * e, mid: 0, off: 0, offY: 0, yaw: 2.7 * (1 - e), fov: (tall ? 70 : 60) + (me.dash > 0 ? 9 : mir.me?.fl & FL.turbo ? 5 : 0), hard: k < 1 }; }
   focus.p = mix(focus.p, tp, Math.min(1, dt * kp)); focus.f = tangent(focus.p, mix(tangent(focus.p, focus.f), tangent(focus.p, tf), Math.min(1, dt * kf)));
   const s = Math.min(1, dt * (mode === 'game' && mir.phase !== 'end' ? (goal.hard ? 7 : 5) : 1.6)); for (const k in goal) if (k !== 'hard') rig[k] = rig.snap ? goal[k] : rig[k] + (goal[k] - rig[k]) * s; rig.snap = false;
   const p = focus.p, l = cross(p, focus.f), c = Math.cos(rig.yaw), n = Math.sin(rig.yaw), f = focus.f.map((v, i) => v * c + l[i] * n), at = i => (p[i] * (R + rig.look) + f[i] * rig.ahead) * (1 - rig.mid);
@@ -175,18 +197,19 @@ function frame() {
   if (set.qual === 'auto' && !document.hidden && real < 0.5) { sum += real; if (++frames === 45) { const ms = sum / 45 * 1000; frames = sum = 0; if (ms > 21 && pr > 0.65) { pr = Math.max(0.65, pr * 0.85); size(); } else if (ms > 19) slow = 0; else if (pr < top && ++slow > (ms < 12 ? 3 : retry)) { slow = 0; retry = Math.min(200, retry * 2); pr = Math.min(top, pr * 1.12); size(); } } }
   if (stop > 0) { stop -= dt; dt *= 0.15; } // golpe seco al salpicar
   mir.sample(t, ses?.host ? 0.05 : 0.11); drive(dt); if (mir.me && mode === 'game') { mir.me.p = me.p; mir.me.f = me.f; }
-  const lead = mir.ranking()[0], party = mir.phase === 'end'; let i = 0; planet.near.forEach(n => (n.w = 0));
+  for (let k = hops.length; k--;) if (t > hops[k].at) { const h = hops.splice(k, 1)[0]; drops.get(h.id)?.kick(h.v); }
+  const lead = mir.ranking()[0], eye = cam.position.toArray(), party = mir.phase === 'end'; let i = 0; planet.near.forEach(n => (n.w = 0));
   for (const p of mir.players.values()) {
     const d = drops.get(p.id); if (!d) continue; const own = p.id === mir.id; let fl = p.fl; if (own) fl = (fl & ~3) | (me.dash > 0 ? 1 : 0) | (me.splat ? 2 : 0);
     const moved = p.was ? angle(p.was, p.p) / Math.max(dt, 0.001) / 0.56 : 0; p.was = p.p; p.spd = (p.spd || 0) + (Math.min(3, moved) - (p.spd || 0)) * Math.min(1, dt * 12);
-    let look = null, best = 0.5; for (const q of mir.players.values()) if (q !== p) { const a = angle(p.p, q.p); if (a < best) { best = a; look = norm([0, 1, 2].map(k => q.p[k] - p.p[k])); } } if (mode === 'game' && (mir.phase === 'ready' || party)) look = norm(cam.position.toArray().map((v, k) => v - p.p[k] * R));
-    if (party && mode === 'game') fl &= ~3; d.update({ p: p.p, f: party && p === lead && mode === 'game' ? tangent(p.p, cam.position.toArray()) : p.f, fl, speed: own ? me.speed : p.spd, look, scale: party && mode === 'game' ? (p === lead ? 2.7 : 1.4) : mode === 'menu' ? 1.35 : 1, party: party && p === lead, leader: p === lead && mir.count[p.c + 1] > 30 }, dt, t);
+    p.tile = sphere.nearest(p.p, p.tile || 0); const idle = mode === 'game' && mir.phase === 'ready'; let mood = null, look = null, best = 0.5; for (const q of mir.players.values()) if (q !== p) { const a = angle(p.p, q.p); if (!(q.fl & FL.splat) && a < 0.75 && dot(q.f, p.p) > Math.cos(1.1) * a) { if ((q.id === mir.id ? me.dash > 0 : q.fl & FL.dash) || (q.fl & FL.wide && a < 0.4)) mood = 'miedo'; } if (!mood && a < 0.42 && dot(p.f, q.p) > a * 0.6 && !(q.fl & FL.splat)) mood = 'pillo'; if (a < best) { best = a; look = norm([0, 1, 2].map(k => q.p[k] - p.p[k])); } } if (mode === 'game' && (mir.phase === 'ready' || party)) look = norm(cam.position.toArray().map((v, k) => v - p.p[k] * R));
+    if (party && mode === 'game') fl &= ~3; d.update({ p: p.p, f: party && p === lead && mode === 'game' ? tangent(p.p, cam.position.toArray()) : p.f, fl, speed: own ? me.speed : p.spd, look, scale: party && mode === 'game' ? (p === lead ? 2.7 : 1.4) : mode === 'menu' ? 1.35 : 1, party: party && p === lead, leader: p === lead && mir.count[p.c + 1] > 30, idle, mood, air: mir.world.hole[p.tile], eye }, dt, t);
     if (i < 8) planet.near[i++].set(p.p[0] * R, p.p[1] * R, p.p[2] * R, 1);
     if (fl & FL.turbo && Math.random() < 0.4) fx.one(p.p, R + 0.25, [0, 1, 2].map(k => p.p[k] * 2.5 - p.f[k] * 2), 0.1, WHITE, 0.7); if (!own && fl & FL.dash && Math.random() < 0.6) fx.one(p.p, R + 0.3, [0, 1, 2].map(k => p.p[k] * 2 - p.f[k] * 5), 0.12, COL[p.c], 1);
   }
   for (let k = popAt.length; k--;) if (t > popAt[k].at) { const q = popAt.splice(k, 1)[0]; fx.burst(sphere.dirs[q.tile], COL[q.c], 2, 4.5, 0.11); }
   if (party && mode === 'game' && !calm.matches && Math.random() < dt * 9) fx.confetti(norm(cam.position.toArray()));
-  camera(dt, t); planet.u.uEye.value.copy(cam.position); planet.u.uMe.value.set(...me.p.map(v => v * (R + 0.6)), mode === 'game' && !party ? 1 : 0); planet.update(t); fx.update(dt, t, cam.position); gl.render(scene, cam);
+  camera(dt, t); promise(t); cam.updateMatrixWorld(); planet.cull(cam); planet.u.uEye.value.copy(cam.position); planet.u.uMe.value.set(...me.p.map(v => v * (R + 0.6)), mode === 'game' && !party ? 1 : 0); planet.update(t, dt); fx.update(dt, t, cam.position); gl.render(scene, cam);
   if (mode === 'game') {
     hud.labels(mir, cam, me); hud.dash(1 - clamp(me.cd / DASH_CD, 0, 1));
     const s = Math.ceil(mir.left); if (s !== tickS) { if (mir.phase === 'ready' && s <= 3 && s > 0) { hud.count(s); sound('tick'); } if (mir.phase === 'play' && s <= 10 && s > 0) sound('last'); if (mir.phase === 'play' && tickS > 30 && s === 30) { hud.word('Últimos 30 segundos'); snd.setTense(true); } tickS = s; }
@@ -205,9 +228,10 @@ $('bPlay').onclick = () => connect(() => net.quickMatch(who()), 'Buscamos una pa
 $('bSolo').onclick = () => { snd.unlock(); busy++; solo(); };
 $('bCreate').onclick = async () => { const s = await connect(() => net.createRoom(net.newCode(), who()), 'Abriendo tu sala.', noNet); if (s?.code) { history.replaceState(null, '', location.pathname + location.search + '#' + s.code); $('roomCode').textContent = s.code; hud.veil('dRoom'); if (s.match) s.match.paused = true; guests(); } };
 const guests = () => { const l = [...mir.players.values()].filter(p => !p.bot && p.id !== mir.id).map(p => p.name); $('roomWho').textContent = l.length ? (l.length > 1 ? 'Ya llegaron ' : 'Ya llegó ') + l.join(', ') + '.' : 'Todavía no llega nadie. Puedes empezar igual: entran cuando quieran.'; };
+$('bWorld').onclick = () => { if (mode !== 'menu') return; const m = ses.match; m.restart(); m.left = 0.4; };
 $('bAgain').onclick = () => { $('bAgain').disabled = true; ses?.send({ t: 'r' }); };
 hud.faces(i => (input.emo = i));
-$('bBegin').onclick = () => { snd.unlock(); hud.veil(null); if (ses?.match) { ses.match.paused = false; ses.match.restart(); } };
+$('bBegin').onclick = () => { snd.unlock(); hud.veil(null); if (ses?.match) { ses.match.paused = false; ses.match.restart(false); } };
 $('bCopy').onclick = $('chip').onclick = () => copy();
 $('bCode').onclick = () => { snd.unlock(); hud.veil('dCode'); $('codeErr').textContent = ''; $('code').focus(); };
 const enterCode = code => connect(() => net.joinCode(code, who()), 'Tocando la puerta de la sala ' + code + '.', why => { hud.veil('dCode'); $('code').value = code; $('codeErr').textContent = { llena: 'Esa sala ya tiene ocho gotas.', nadie: 'Nadie tiene abierta la sala ' + code + '. Revisa el código o crea una nueva.', 'sin-red': 'No hay conexión con el intermediario. Puedes jugar con bots mientras tanto.' }[why] || 'La sala no respondió. Prueba otra vez.'; });
@@ -219,7 +243,7 @@ for (const [id, k] of [['vol', 'vol'], ['mus', 'mus']]) { $(id).value = set[k]; 
 $('shake').checked = set.shake; $('shake').onchange = e => { set.shake = e.target.checked; save(); }; $('qual').value = set.qual; $('qual').onchange = e => { set.qual = e.target.value; save(); quality(); };
 addEventListener('keydown', e => { if (e.code === 'Escape' || (e.code === 'KeyP' && mode === 'game' && e.target.tagName !== 'INPUT')) { if (mode === 'game' && !$('dRoom').hidden && !$('veil').hidden) return; if (!$('veil').hidden) { if (!$('dWait').hidden) busy++; paused ? pause(false) : hud.veil(null); } else if (mode === 'game') pause(true); } });
 addEventListener('resize', size); snd.setVolume(set.vol); snd.setMusic(set.mus);
-if (location.hostname === 'localhost') window.planetinta = { get mir() { return mir; }, get ses() { return ses; }, me, set, focus, get mode() { return mode; }, gl };
+if (location.hostname === 'localhost') window.planetinta = { get mir() { return mir; }, get ses() { return ses; }, me, set, focus, get mode() { return mode; }, get bet() { return bet; }, gl, planet, drops, rig, cam };
 paintUi(); hud.keys(); quality(); const code = location.hash.slice(1).toUpperCase(); menu(); rig.snap = true;
-if (net.validCode(code)) { history.replaceState(null, '', location.pathname + location.search + '#' + code); enterCode(code); }
+if (net.validCode(code)) { history.replaceState(null, '', location.pathname + location.search + '#' + code); requestAnimationFrame(() => setTimeout(() => enterCode(code), 50)); } // primero se dibuja: preparar la escena en un equipo lento gastaría la espera de la conexión
 frame(); document.body.classList.add('on');

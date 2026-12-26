@@ -1,15 +1,16 @@
 // Copia local de la partida a partir de lo que cuenta el anfitrión. También valida: el anfitrión es otro navegador.
+import { WORLDS, worldOf } from './worlds.js';
 import { sphere, SLOTS, ITEMS, EMOTES, cleanName } from './match.js';
 import { norm, tangent, mix } from './sphere.js';
 const fin = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi, tile = v => Number.isInteger(v) && v >= 0 && v < sphere.n;
 const PHASES = ['ready', 'play', 'end'];
 
 export class Mirror {
-  constructor(ev = () => {}) { this.ev = ev; this.owner = new Uint8Array(sphere.n); this.count = new Array(SLOTS + 1).fill(0); this.count[0] = sphere.n; this.players = new Map(); this.id = 0; this.phase = 'ready'; this.left = 0; this.items = []; this.off = null; }
+  constructor(ev = () => {}) { this.ev = ev; this.world = WORLDS[0]; this.owner = new Uint8Array(sphere.n); this.count = new Array(SLOTS + 1).fill(0); this.count[0] = sphere.n; this.players = new Map(); this.id = 0; this.phase = 'ready'; this.left = 0; this.items = []; this.off = null; }
   get me() { return this.players.get(this.id); }
   map() { return String.fromCharCode(...Array.from(this.owner, o => 48 + o)); }
-  set(i, o) { this.count[this.owner[i]]--; this.owner[i] = o; this.count[o]++; }
-  share(c) { return this.count[c + 1] / sphere.n; }
+  set(i, o) { const w = this.world.w[i]; if (!w) return; this.count[this.owner[i]] -= w; this.owner[i] = o; this.count[o] += w; }
+  travel(n) { this.world = worldOf(n); this.owner.fill(0); this.count.fill(0); this.count[0] = this.world.total; } // planeta nuevo, sin pintar
   ranking() { return [...this.players.values()].sort((a, b) => this.count[b.c + 1] - this.count[a.c + 1] || a.id - b.id); }
 
   roster(r) {
@@ -31,19 +32,19 @@ export class Mirror {
     if (!m || typeof m !== 'object') return;
     switch (m.t) {
       case 'hi':
-        this.id = m.id; this.phase = PHASES.includes(m.phase) ? m.phase : 'play'; this.left = fin(m.left, 0, 999) ? m.left : 0; this.roster(m.r); this.off = null;
+        this.id = m.id; this.phase = PHASES.includes(m.phase) ? m.phase : 'play'; this.left = fin(m.left, 0, 999) ? m.left : 0; this.roster(m.r); this.off = null; this.travel(m.world);
         if (typeof m.map === 'string') for (let i = 0; i < sphere.n; i++) { const o = m.map.charCodeAt(i) - 48; this.set(i, o >= 0 && o <= SLOTS ? o : 0); }
         if (Array.isArray(m.spawn)) m.spawn.slice(0, 16).forEach(w => this.put(w));
         this.ev('hi'); this.setItems(m.items); break;
       case 'roster': this.roster(m.r); this.ev('roster'); break;
       case 'phase':
         if (!PHASES.includes(m.phase)) return; if (m.r) this.roster(m.r);
-        if (m.phase === 'ready') { for (let i = 0; i < sphere.n; i++) this.set(i, 0); }
+        if (m.phase === 'ready') this.travel(m.world);
         this.phase = m.phase; this.left = fin(m.left, 0, 999) ? m.left : 0; if (Array.isArray(m.spawn)) m.spawn.slice(0, 16).forEach(w => this.put(w));
         this.ev('phase', m.phase); break;
       case 'b':
         if (!Array.isArray(m.b)) return;
-        for (const x of m.b.slice(0, 200)) { if (!Array.isArray(x) || !Number.isInteger(x[0]) || x[0] < 0 || x[0] > SLOTS || !tile(x[2]) || !Array.isArray(x[3])) continue; const l = x[3].filter(tile); for (const i of l) this.set(i, x[0]); this.ev('paint', { o: x[0], kind: x[1] | 0, from: x[2], tiles: l }); }
+        for (const x of m.b.slice(0, 200)) { if (!Array.isArray(x) || !Number.isInteger(x[0]) || x[0] < 0 || x[0] > SLOTS || !tile(x[2]) || !Array.isArray(x[3])) continue; const l = x[3].filter(i => tile(i) && !this.world.hole[i]); for (const i of l) this.set(i, x[0]); this.ev('paint', { o: x[0], kind: x[1] | 0, from: x[2], tiles: l }); }
         break;
       case 'w': {
         if (!fin(m.at, 0, 1e9) || !Array.isArray(m.p)) return; if (fin(m.left, -1, 999)) this.left = m.left;

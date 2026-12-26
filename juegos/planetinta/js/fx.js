@@ -1,19 +1,26 @@
 // Salpicaduras (reserva fija de gotitas instanciadas), confeti y potenciadores.
 import * as T from 'three';
 import { R, PAINT, COL, INK, join, ball, wet } from './look.js';
-import { sphere } from './match.js';
+import { sphere } from './worlds.js';
 import { tangent, cross } from './sphere.js';
 const N = 520, rand = (a, b) => a + Math.random() * (b - a);
 
 export class Fx {
   constructor(scene) {
-    this.m = new T.InstancedMesh(new T.IcosahedronGeometry(1, 2), wet('#ffffff', { clearcoat: 0.5 }), N); this.m.frustumCulled = false; this.m.castShadow = true; scene.add(this.m);
+    this.m = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), wet('#ffffff', { clearcoat: 0.5 }), N); this.m.frustumCulled = false; this.m.castShadow = true; scene.add(this.m);
     this.m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(N * 3).fill(1), 3);
     this.x = new Float32Array(N * 3); this.v = new Float32Array(N * 3); this.s = new Float32Array(N); this.life = new Float32Array(N); this.next = 0; this.o = new T.Object3D(); this.col = new Float32Array(N * 3); this.m.count = 0;
     this.items = new Map(); this.scene = scene; this.geo = itemGeos(); this.itemMat = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, clearcoat: 0.6 });
     this.padG = join([[new T.CylinderGeometry(0.62, 0.7, 0.12, 24), '#fffaf0'], [new T.TorusGeometry(0.62, 0.06, 8, 28).rotateX(Math.PI / 2).translate(0, 0.06, 0), '#ffffff']]); this.padM = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
   }
   one(p, h, v, size, color, life = 3) { const i = this.next = (this.next + 1) % N, k = i * 3; for (let j = 0; j < 3; j++) { this.x[k + j] = p[j] * h; this.v[k + j] = v[j]; } this.s[i] = size; this.life[i] = life; this.col[k] = color.r; this.col[k + 1] = color.g; this.col[k + 2] = color.b; }
+  // Camino de goterones hasta el punto donde se cierra el lazo
+  trail(path, color, t, k) {
+    const m = this.dots ||= (() => { const d = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ roughness: 0.4 }), 24); d.frustumCulled = false; this.goal = new T.Mesh(new T.TorusGeometry(0.46, 0.085, 10, 28).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: '#fffaf0', emissive: '#fffaf0', emissiveIntensity: 0.35, roughness: 0.5 })); this.scene.add(d, this.goal); return d; })();
+    this.goal.visible = !!path; if (!path) { m.count = 0; return; } m.material.color.copy(color); const o = this.o, n = Math.min(24, path.length);
+    for (let i = 0; i < n; i++) { const p = path[i], last = i === n - 1, s = last ? 0.2 : 0.12 + 0.07 * Math.max(0, Math.sin(t * 9 - i * 0.9)); o.position.set(p[0], p[1], p[2]).multiplyScalar(R + 0.24); o.quaternion.setFromUnitVectors(UP, V.set(...p)); o.scale.set(s, s * 0.75, s).multiplyScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (last) { this.goal.position.copy(o.position); this.goal.quaternion.copy(o.quaternion); this.goal.scale.setScalar((1 + Math.sin(t * 9) * 0.14) * (0.6 + k * 0.4)); } }
+    m.count = n; m.instanceMatrix.needsUpdate = true;
+  }
   // Reventón: n gotitas desde p en todas direcciones hacia arriba
   burst(p, color, n, force = 6, size = 0.16, dir = null) {
     const x = tangent(p, [0.3, 0.8, 0.5]), y = cross(p, x);

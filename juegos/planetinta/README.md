@@ -20,9 +20,19 @@ Caben hasta 8 personas. Los bots completan seis gotas y ceden su lugar, con su t
 | Gestos | 1 a 4 | Botón ^o^ |
 | Pausa y ajustes | Esc o P | Botón de pausa |
 
+## Planetas
+
+Cada ronda viaja al siguiente. En el menú se puede elegir el de partida tocando su nombre.
+
+| Planeta | Regla |
+|---|---|
+| Migajón | El de siempre, liso |
+| Luna Colador | Los cráteres se saltan, no se pintan, y su borde cierra lazos |
+| Doña Sortija | Las losetas del cinturón dorado valen triple |
+
 ## Reglas
 
-- El planeta tiene 2562 losetas. Un lazo captura hasta 160 de una vez.
+- El planeta tiene 2562 losetas. Un lazo captura hasta 160 de una vez. Antes de cerrarlo, las losetas que ganarías se llenan de tu color, con la cifra y el camino hasta el cierre.
 - Un rival dentro de una captura de 12 losetas o más queda salpicado 2,2 segundos.
 - La embestida recarga en 3 segundos, salpica a quien toque y termina en un manchón.
 - Potenciadores: brocha ancha, turbo, bomba y escudo.
@@ -43,6 +53,8 @@ npm run e2e                          # navegadores reales (requiere Playwright y
 | Archivo | Qué hace |
 |---|---|
 | `js/sphere.js` | Losetas y movimiento sobre la esfera |
+| `js/worlds.js` | Los tres planetas: cráteres, oro y cuánto vale cada loseta |
+| `js/foresee.js` | Previsión del lazo que se puede cerrar, sin DOM |
 | `js/match.js`, `js/bots.js` | Árbitro y bots, sin DOM |
 | `js/mirror.js` | Copia validada que lleva cada navegador |
 | `js/net.js` | WebRTC con PeerJS, salas y relevo de anfitrión |

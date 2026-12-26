@@ -22,6 +22,7 @@
     <div id="clock">2:00</div>
     <div id="tube" aria-label="Reparto del planeta"></div>
     <p id="tip" role="status"></p>
+    <div id="world" role="status"></div>
   </div>
   <ol id="rank"></ol>
   <div id="corner">
@@ -54,7 +55,7 @@
     <button id="bCode" class="pill">Entrar con código</button>
     <button id="bSolo" class="pill">Solo con bots</button>
   </div>
-  <p class="more"><button id="bHow" class="link">Cómo se juega</button><button id="bSet" class="link">Ajustes</button></p>
+  <p class="more"><button id="bWorld" class="link" title="Cambiar de planeta"><span>Planeta: </span><b id="worldName">Migajón</b></button><button id="bHow" class="link">Cómo se juega</button><button id="bSet" class="link">Ajustes</button></p>
 </main>
 
 <section id="result" hidden>
@@ -71,11 +72,12 @@
   <section class="card" id="dRoom" hidden><h2>Tu sala está abierta</h2><p>Pasa este código o el enlace. Quien llegue ocupa el lugar de un bot.</p><output id="roomCode"></output><p id="roomWho" role="status"></p><div class="row"><button class="pill" id="bCopy">Copiar enlace</button><button class="main" id="bBegin">A pintar</button></div></section>
   <section class="card wide" id="dHow" hidden><h2>Cómo se juega</h2>
     <div class="how">
-      <div><svg viewBox="0 0 120 90"><path class="ink" d="M60 14c26 0 42 14 42 32S84 78 58 78 18 64 18 45c0-14 12-25 26-29"/><circle class="soft" cx="60" cy="46" r="21"/><path class="drop" d="M50 2c3 5 8 9 8 14a8 8 0 0 1-16 0c0-5 5-9 8-14z"/></svg><h3>Cierra lazos</h3><p>Tu gota pinta por donde pasa. Si tu pintura rodea una zona de hasta 160 losetas, se vuelve tuya entera.</p></div>
+      <div><svg viewBox="0 0 120 90"><path class="ink" d="M60 14c26 0 42 14 42 32S84 78 58 78 18 64 18 45c0-14 12-25 26-29"/><circle class="soft" cx="60" cy="46" r="21"/><path class="drop" d="M50 2c3 5 8 9 8 14a8 8 0 0 1-16 0c0-5 5-9 8-14z"/></svg><h3>Cierra lazos</h3><p>Tu gota pinta por donde pasa. Si tu pintura rodea una zona de hasta 160 losetas, se vuelve tuya entera. Antes de cerrar, cada loseta que ganarías se va llenando de tu color.</p></div>
       <div><svg viewBox="0 0 120 90"><path class="ink thin" d="M14 60h26M10 45h22M18 30h20"/><path class="drop" d="M84 24C70 24 50 32 44 46c-4 11 5 19 16 15 14-5 24-21 24-37z"/><path class="soft" d="M98 38l12-8M100 52l14 2M92 66l8 12"/></svg><h3>Embiste</h3><p>Atropella a un rival y queda hecho un charco un par de segundos. Toda embestida termina en un manchón.</p></div>
       <div><svg viewBox="0 0 120 90"><path class="ink" d="M24 58c0-22 16-38 36-38s36 16 36 38-20 24-36 24-36-2-36-24z"/><circle class="soft" cx="60" cy="54" r="22"/><path class="face" d="M50 48l7 7m0-7l-7 7M64 48l7 7m0-7l-7 7"/></svg><h3>Atrapa</h3><p>Los rivales que queden dentro de un lazo de 12 losetas o más también terminan salpicados.</p></div>
     </div>
     <p class="powers-how"><b>Brocha</b> pinta más ancho. <b>Turbo</b> corre más. <b>Bomba</b> estalla al tomarla. <b>Escudo</b> aguanta un golpe. Sobre tu color corres más; sobre el ajeno, menos.</p>
+    <p class="powers-how">Cada ronda cambia de planeta. En la <b>Luna Colador</b> los cráteres se saltan y su borde cierra lazos. En <b>Doña Sortija</b> el cinturón dorado vale triple.</p>
     <ul class="keys" id="howKeys"></ul>
     <button class="main close">Entendido</button></section>
   <section class="card" id="dSet" hidden><h2 id="setTitle">Ajustes</h2><p id="setNote"></p>

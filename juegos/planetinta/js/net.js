@@ -1,7 +1,7 @@
 // Red de navegador a navegador con PeerJS. El intermediario solo presenta a los jugadores;
 // los datos de la partida van directos por WebRTC hasta quien hace de anfitrión.
 import { Match, cleanName } from './match.js';
-const PREFIX = 'planetinta-v1-', PUBLIC = 12, SIZE = 6;
+const PREFIX = 'planetinta-v2-', PUBLIC = 12, SIZE = 6;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), n => ABC[n % ABC.length]).join('');
 export const validCode = c => /^[A-HJ-NP-Z2-9]{5}$/.test(c);
@@ -29,17 +29,18 @@ export function ticker(ms, fn) {
 }
 
 // Una sesión ofrece siempre lo mismo: send(msg), onmsg, onclose, close(), host, code, room.
-// who: { name, c } o null para mirar sin jugar (el planeta vivo del menú)
+// who: { name, c, world } o null para mirar sin jugar (el planeta vivo del menú)
 export function localSession(who, opts = {}) {
   const s = { host: true, code: opts.code || null, room: opts.room || null, online: !!opts.peer, onmsg: () => {}, onclose: () => {} };
   const links = new Map(); let me = null, last = performance.now(), beat = 0; const early = [];
-  const match = s.match = new Match({ size: opts.size ?? SIZE, seed: opts.seed, send: (id, m) => {
+  const match = s.match = new Match({ size: opts.size ?? SIZE, seed: opts.seed, world: opts.world ?? who?.world, send: (id, m) => {
     if (id === null || id === me || me === null) me === null ? early.push([id, m]) : s.onmsg(m);
     if (id === null) for (const c of links.values()) { if (c.open && !(m.t === 'w' && c.dataChannel?.bufferedAmount > 60000)) c.send(m); } else links.get(id)?.send(m);
   } });
   s.start = () => {
     if (who) { const r = match.join(who.name, who.c); me = r; for (const [id, m] of early.splice(0)) if (id === null || id === me) s.onmsg(m); }
-    else { me = 0; early.length = 0; s.onmsg(match.hello(null)); }
+    else { me = 0; for (let i = 0; i < 24 * 30; i++) match.tick(1 / 30); early.length = 0; // el menú abre con la batalla ya empezada
+      s.onmsg(match.hello(null)); }
   };
   s.send = m => match.recv(me, m);
   s.humans = () => match.humans();
