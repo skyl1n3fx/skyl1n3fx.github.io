@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Caldero Loco</title>
+<meta name="description" content="Cocina caótica en una posada mágica: atrapa ingredientes, mezcla pociones y sirve antes de que arda todo. Juego 3D para hasta cuatro en el navegador, gratis y sin instalar nada.">
+<meta name="theme-color" content="#dfe9c4">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script src="vendor/peerjs.min.js" defer></script>
+</head>
+<body data-mode="menu">
+<canvas id="view" aria-label="La cocina"></canvas>
+<canvas id="over" aria-hidden="true"></canvas>
+
+<section id="hud">
+  <div id="rail" aria-label="Pedidos"></div>
+  <div id="corner">
+    <div id="money" aria-label="Monedas"></div>
+    <canvas id="clock" width="184" height="184" aria-label="Tiempo"></canvas>
+    <div id="side">
+      <button id="bPause" class="round" aria-label="Pausa y ajustes" title="Pausa (Esc)"><svg viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg></button>
+      <button id="bEmo" class="round" aria-label="Gestos">^o^</button>
+    </div>
+  </div>
+  <div id="faces" hidden></div>
+  <button id="chip" hidden><span>Sala</span> <b id="chipCode"></b> <span>copiar enlace</span></button>
+  <p id="tip" role="status"></p>
+  <div id="title" role="status"></div>
+  <div id="count" aria-live="polite"></div>
+  <ul id="legend" class="keys"></ul>
+  <div id="stick"><i></i></div>
+  <div id="pads"><button id="pDash" aria-label="Correr"></button><button id="pUse" aria-label="Usar o lanzar"></button><button id="pGrab" aria-label="Coger o dejar"></button></div>
+</section>
+
+<main id="menu">
+  <div id="left">
+    <h1 aria-label="Caldero Loco"><span>Caldero</span><span>L<svg viewBox="0 0 100 92" aria-hidden="true"><path fill="#7e452b" d="M10 30h80l-4 50H14z"/><ellipse cx="50" cy="29" rx="40" ry="13" fill="#6aa63c"/><path fill="#93c253" d="M22 27c8-6 40-8 54 0-14 5-42 6-54 0z"/><circle cx="36" cy="14" r="8" fill="#93c253"/><circle cx="55" cy="8" r="5.5" fill="#6aa63c"/><circle cx="66" cy="20" r="6.5" fill="#b7d977"/><path fill="#d97b49" d="M9 30C-4 78 20 91 50 91s54-13 41-61c-10 16-72 16-82 0z"/><path fill="none" stroke="#f6bd95" stroke-width="6" stroke-linecap="round" d="M16 52c0 13 5 21 13 26"/><circle cx="37" cy="61" r="6" fill="#2a2a24"/><circle cx="63" cy="61" r="6" fill="#2a2a24"/><circle cx="39" cy="59" r="2" fill="#fff"/><circle cx="65" cy="59" r="2" fill="#fff"/><path d="M44 71q6 6 12 0" fill="none" stroke="#2a2a24" stroke-width="4" stroke-linecap="round"/></svg>co</span></h1>
+    <p class="lead">Atrapa la cena, mézclala en el caldero y sírvela antes de que arda la posada.</p>
+    <div class="go">
+      <button id="bPlay" class="sign big">Jugar ahora</button>
+      <div class="hang"><button id="bCreate" class="sign">Crear sala</button><button id="bCode" class="sign">Entrar con código</button><button id="bSolo" class="sign">Solo con bots</button></div>
+    </div>
+    <div class="who">
+      <div id="looks" role="radiogroup" aria-label="Tu cacharro"></div>
+      <label>Te llamas <input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Cacharro"></label>
+    </div>
+    <p class="more"><button id="bHow" class="link">Cómo se juega</button><button id="bSet" class="link">Ajustes</button></p>
+  </div>
+  <div id="shelf">
+    <div class="head"><h2 id="kName"></h2><p id="kHint"></p></div>
+    <div id="plates" role="radiogroup" aria-label="Cocina"></div>
+    <div class="opts">
+      <div class="seg" role="radiogroup" aria-label="Modo"><button data-m="coop" role="radio">En equipo</button><button data-m="duelo" role="radio">2 contra 2</button></div>
+      <div id="help"><span>Ayudantes</span><button id="less" aria-label="Menos">−</button><b id="bots">2</b><button id="plus" aria-label="Más">+</button></div>
+    </div>
+  </div>
+</main>
+
+<section id="result" hidden>
+  <div class="paper">
+    <p id="face"></p><h2 id="verdict"></h2>
+    <div id="stars"></div>
+    <p id="sum"></p><ol id="board"></ol>
+    <div class="row"><button id="bNext" class="sign big">Siguiente cocina</button><button id="bAgain" class="sign">Repetir</button><button id="bLeave" class="sign">Menú</button></div>
+    <p id="votes" role="status"></p>
+  </div>
+</section>
+
+<div id="veil" hidden>
+  <section class="paper" id="dWait" hidden><h2>Buscando fogones</h2><p id="waitText"></p><div class="boil"><i></i><i></i><i></i></div><button class="sign" id="bCancel">Cancelar</button></section>
+  <section class="paper" id="dCode" hidden><h2>Entrar con código</h2><p>Escribe las cinco letras que te pasaron.</p><form id="fCode"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala" placeholder="ABCDE"><button class="sign main">Entrar</button></form><p id="codeErr" role="alert"></p><button class="sign close">Volver</button></section>
+  <section class="paper" id="dRoom" hidden><h2>Tu cocina está abierta</h2><p>Pasa este código o el enlace. Quien llegue ocupa el lugar de un ayudante.</p><output id="roomCode"></output><p id="roomWho" role="status"></p><div class="row"><button class="sign" id="bCopy">Copiar enlace</button><button class="sign main" id="bBegin">A cocinar</button></div></section>
+  <section class="paper wide" id="dHow" hidden><h2>Cómo se juega</h2>
+    <div id="how"></div>
+    <ul class="keys" id="howKeys"></ul>
+    <button class="sign main close">Entendido</button></section>
+  <section class="paper" id="dSet" hidden><h2 id="setTitle">Ajustes</h2><p id="setNote"></p>
+    <label class="opt">Efectos <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+    <label class="opt">Música <input type="range" id="mus" min="0" max="1" step="0.05"></label>
+    <label class="opt">Flecha que te guía <input type="checkbox" id="guide"></label>
+    <label class="opt">Sacudidas de cámara <input type="checkbox" id="shake"></label>
+    <label class="opt">Calidad <select id="qual"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Ligera</option></select></label>
+    <ul class="keys" id="setKeys"></ul>
+    <div class="row"><button class="sign" id="bExit">Salir al menú</button><button class="sign main close" id="bResume">Listo</button></div></section>
+</div>
+<div id="toast" role="status"></div>
+<noscript>Caldero Loco necesita JavaScript para funcionar.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
