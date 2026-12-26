@@ -77,8 +77,8 @@ export function poseGun(w, g, { recoil, rk, ammo, swing, ads, dt }) {
 const V = new T.Vector3(), W = new T.Vector3();
 
 // Brazo izquierdo que lanza la granada sin soltar el arma
-export function buildThrow(sleeve, glove) {
-  const g = new T.Group(), a = new T.Mesh(new T.BoxGeometry(0.1, 0.1, 0.4), sleeve), h = new T.Mesh(new T.BoxGeometry(0.09, 0.09, 0.12), glove), n = buildNade(); a.position.z = 0.27; n.position.set(0, 0.07, -0.06); n.scale.setScalar(0.72); g.add(a, h, n); g.visible = false;
+export function buildThrow(sleeve, glove, brazo) {
+  const g = new T.Group(), a = brazo(sleeve, glove), n = buildNade(); n.position.set(0, 0.07, -0.06); n.scale.setScalar(0.72); g.add(a, n); g.visible = false;
   g.userData.pose = t => { g.visible = t > 0; if (t <= 0) return; const k = 1 - t, up = Math.min(1, k * 3), go = Math.max(0, (k - 0.33) / 0.67); g.position.set(-0.27 + go * 0.08, -0.36 + up * 0.26 - go * 0.22, -0.4 - Math.sin(go * Math.PI) * 0.22); g.rotation.set(0.9 - go * 1.5, -0.3, 0.2); n.visible = go < 0.28; }; return g;
 }
 

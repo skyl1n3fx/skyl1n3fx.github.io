@@ -82,7 +82,7 @@ export class Carros {
   seat(actors, doll) {
     for (const a of actors.values()) a.ride = null;
     for (const c of this.list) if (c.alive) c.seats.forEach((id, s) => {
-      const a = actors.get(id) || (doll && this.mine?.c === c && this.mine.s === s ? doll : null); if (a?.alive) { const p = seatPos(c.cur, s), y = s ? a.yaw : c.cur.yaw; a.ride = c; a.pos.set(p.x, p.y, p.z); a.fl = s ? 2 : 3; a.vx = a.vz = 0; a.hip = 0; a.root.position.copy(a.pos); a.root.rotation.y = y; a.body.position.set(0, s ? 0 : -0.5, 0); a.legs.forEach((l, i) => l.rotation.set(s ? 0 : 1.35, 0, 0)); a.top.rotation.set(0, 0, 0); a.guns.forEach(g => (g.visible = false)); if (!s) { a.arms.rotation.x = -0.25; a.head.rotation.x = 0; } }
+      const a = actors.get(id) || (doll && this.mine?.c === c && this.mine.s === s ? doll : null); if (a?.alive) { const p = seatPos(c.cur, s), y = s ? a.yaw : c.cur.yaw; a.ride = c; a.pos.set(p.x, p.y, p.z); a.fl = s ? 2 : 3; a.vx = a.vz = 0; a.hip = 0; a.root.position.copy(a.pos); a.root.rotation.y = y; a.body.position.set(0, s ? 0 : -0.5, 0); a.legs.forEach(l => l.rotation.set(s ? 0 : 1.35, 0, 0)); a.knees.forEach(l => (l.rotation.x = s ? -0.05 : -0.9)); a.top.rotation.set(0, 0, 0); a.guns.forEach(g => (g.visible = false)); if (!s) { a.arms.rotation.x = -0.25; a.head.rotation.x = 0; } }
       if (s === 1 && (id === 0 || a)) { const k = Math.min(1, 0.35); c.gun.rotation.y += turn((id ? turn(a.yaw - c.cur.yaw) : 0) - c.gun.rotation.y) * k; c.gun.rotation.x += ((id ? a.pitch : 0) - c.gun.rotation.x) * k; }
     });
   }

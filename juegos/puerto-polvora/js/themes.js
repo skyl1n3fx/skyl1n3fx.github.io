@@ -66,7 +66,9 @@ const wave = (x, z) => 0.5 + 0.28 * Math.sin(x * 0.045 + z * 0.02) + 0.22 * Math
 // Puntos que flotan o caen dentro de la zona de juego: nieve, polvo, niebla baja
 export function motes(n, size, color, opacity, rnd) {
   const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = rnd() * 80 - 40; p[i * 3 + 1] = rnd() * 22; p[i * 3 + 2] = rnd() * 80 - 40; }
-  const m = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(p, 3)), new T.PointsMaterial({ size, color, transparent: true, opacity, depthWrite: false })); m.frustumCulled = false; return m;
+  const m = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(p, 3)), new T.PointsMaterial({ size, color, transparent: true, opacity, depthWrite: false })); m.frustumCulled = false;
+  // Redondos y con tope de tamaño: uno pegado a la cámara no debe tapar la vista
+  m.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\ngl_PointSize=min(gl_PointSize,scale*.022);'); s.fragmentShader = s.fragmentShader.replace('#include <map_particle_fragment>', 'diffuseColor.a*=smoothstep(.5,.2,length(gl_PointCoord-.5));'); }; return m;
 }
 
 // b: lotes de cajas por material. Devuelve lo que hay que mover en cada fotograma.
@@ -89,7 +91,8 @@ export function decorate(id, { scene, b, rnd, pick, uT, water, T0, world }) {
     }
     // Faro que barre la playa
     cyl(1.9, 2.8, 17, 40, 14, -44, 0xefe3c6, 18); for (const y of [9, 15]) cyl(2.55 - (y - 6) * 0.045, 2.7 - (y - 6) * 0.045, 2.8, 40, y, -44, 0xc8402b, 18); cyl(1.5, 1.5, 2.2, 40, 23.6, -44, 0xfff0c0, 12).material.emissive.set(0xffd98a); cyl(0.2, 2, 1.6, 40, 25.5, -44, 0xc8402b, 12);
-    const beam = new T.Mesh(new T.ConeGeometry(9, 90, 20, 1, true).translate(0, -45, 0).rotateZ(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.075, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); beam.position.set(40, 23.6, -44); scene.add(beam); moving.push(t => (beam.rotation.y = t * 0.35));
+    const haz = new T.ConeGeometry(9, 90, 20, 8, true).translate(0, -45, 0); haz.setAttribute('color', new T.Float32BufferAttribute([...Array(haz.attributes.position.count * 3)].map((_, i) => (1 + haz.attributes.position.getY(Math.floor(i / 3)) / 90) ** 2), 3)); haz.rotateZ(Math.PI / 2); // la luz se pierde a lo lejos
+    const beam = new T.Mesh(haz, new T.MeshBasicMaterial({ color: 0xffe6a8, vertexColors: true, transparent: true, opacity: 0.05, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); beam.position.set(40, 23.6, -44); scene.add(beam); moving.push(t => (beam.rotation.y = t * 0.35));
     for (const [x, y, z] of [[-15.6, 0, -8], [15.6, 0, 8], [-10.6, 3, -4.6], [3.4, 3, 4.8], [-20, 3, -25], [20, 3, -25], [0, 3, -31], [-7, 0, 22.5], [9, 0, 24], [-20, 0, 9.5], [19.6, 0, -9]]) { lamp(x, y, z); halo(x, y + 3.2, z, 0xffc46a, 3.6); }
     for (let i = 0; i < 26; i++) { const x = rnd() * 60 - 30, z = 29 + rnd() * 1.2; b.wood.box(x, 0, z, x + 0.25, 0.6 + rnd() * 1.2, z + 0.25, 0x5b4634); }
     const fog = motes(260, 0.16, 0xcfe4ff, 0.35, rnd); scene.add(fog); moving.push(t => (fog.position.x = Math.sin(t * 0.05) * 6));
@@ -131,7 +134,7 @@ export function decorate(id, { scene, b, rnd, pick, uT, water, T0, world }) {
     // Humo de las chimeneas y piques de artillería a lo lejos
     const puff = T0(64, (g, s) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); });
     for (const [x, y, z, c] of [[0, 8.8, 10, 0x4a443e], [0, 9.2, -19.5, 0x2f2c2a]]) for (let i = 0; i < 14; i++) { const o = new T.Sprite(new T.SpriteMaterial({ map: puff, color: c, transparent: true, depthWrite: false })); scene.add(o); moving.push(t => { const k = (t * 0.09 + i / 14) % 1; o.position.set(x + k * 15 + Math.sin(i * 3 + t * 0.4) * k * 1.6, y + k * 11, z + k * 3); o.scale.setScalar(1.6 + k * 7); o.material.opacity = 0.5 * (1 - k) * Math.min(1, k * 9); }); }
-    for (let i = 0; i < 3; i++) { const o = new T.Sprite(new T.SpriteMaterial({ map: puff, color: 0xf4fbfb, transparent: true, depthWrite: false })); scene.add(o); moving.push(t => { const c = (t + i * 4.3) / 9, k = (c % 1) * 4, q = Math.floor(c) * 2.4 + i * 2; o.visible = k < 1; o.position.set(Math.cos(q) * 48, 0.9 + Math.sin(k * 3.14) * 5, Math.sin(q) * 40 + 8); o.scale.set(2.6, 1 + Math.sin(k * 3.14) * 11, 1); }); }
+    for (let i = 0; i < 3; i++) { const o = new T.Sprite(new T.SpriteMaterial({ map: puff, color: 0xf4fbfb, transparent: true, depthWrite: false })); scene.add(o); moving.push(t => { const c = (t + i * 4.3) / 9, k = (c % 1) * 4, q = Math.floor(c) * 2.4 + i * 2; o.visible = k < 1; o.position.set(Math.cos(q) * 48, 0.9 + Math.sin(k * 3.14) * 5, Math.sin(q) * 40 + 8); o.scale.set(2.6, 1 + Math.sin(k * 3.14) * 11, 1); o.material.opacity = Math.max(0, Math.sin(k * 3.14)) ** 0.7; }); }
     for (let i = 0; i < 40; i++) { const x = rnd() * 60 - 30, z = rnd() * 60 - 30; b.wood.box(x, 0.86, z, x + 0.3 + rnd() * 1.6, 0.98, z + 0.25, 0x6b5038); }
   } else if (id === 5) puenteAlto({ scene, b, rnd, pick, T0, cyl, moving, lamp, halo });
   else {
@@ -152,7 +155,7 @@ export function decorate(id, { scene, b, rnd, pick, uT, water, T0, world }) {
     moving.push(t => { for (let i = 0; i < P.count; i++) { P.array[i * 3 + 1] = (((y0[i * 3 + 1] - t * (1.1 + (i % 5) * 0.2)) % 22) + 22) % 22; P.array[i * 3] = y0[i * 3] + Math.sin(t * 0.6 + i) * 0.7; } P.needsUpdate = true; });
   }
   if (halos.length) { // resplandor de los faroles
-    const m = T0(64, (g, s) => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.8)'); r.addColorStop(0.25, 'rgba(255,255,255,.25)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); });
+    const m = T0(64, (g, s) => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); for (const [k, a] of [[0, 0.7], [0.1, 0.3], [0.22, 0.1], [0.4, 0.03], [0.65, 0.006], [1, 0]]) r.addColorStop(k, `rgba(255,255,255,${a})`); g.fillStyle = r; g.fillRect(0, 0, s, s); });
     for (const [x, y, z, c, s] of halos) { const o = new T.Sprite(new T.SpriteMaterial({ map: m, color: c, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.75, fog: false })); o.position.set(x, y, z); o.scale.setScalar(s); scene.add(o); }
   }
   return t => { for (const f of moving) f(t); };

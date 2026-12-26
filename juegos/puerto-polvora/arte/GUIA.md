@@ -62,6 +62,8 @@ Proporción: dos tercios dominante, un cuarto sombra, el resto contraste.
 
 ## Mejoras para el juego, por prioridad
 
+**Estado.** Ya están en el juego, aunque no siempre como se describen aquí: 1, 2, 3, 4, 5, 6, 7, 8, 10 y 12; del 13, solo las pozas, en Media y Alta. Quedan por hacer 9, 11 y 14, y los reflejos del agua. La lista conserva el texto original, escrito antes de programarlas.
+
 La meta es 60 fps en un portátil con gráfica integrada. Los costos son estimaciones a partir del código, no mediciones: hay que medir cada paso en un equipo real, porque aquí solo se dibujó por software.
 
 ### Primero: lo que libera tiempo
