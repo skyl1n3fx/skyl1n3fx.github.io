@@ -1,32 +1,11 @@
 // Mapa (cajas alineadas a los ejes), física y grafo de navegación. Sin dependencias.
+import { C, kit, MAPS } from './maps.js';
 export const HALF = 32;
 export const STEP = 0.55;
-const C = { rojo: 0xc8402b, teal: 0x1f7f8c, mostaza: 0xe9a92c, azul: 0x2c5fa3, rosa: 0xe58a8f, menta: 0x7dbb9a, crema: 0xf0e2c4, naranja: 0xe06f2b, piedra: 0xb9a78c, gris: 0x8d8f8e, madera: 0xb07a45, oscuro: 0x4a4f55 };
 export const COLORS = C;
 
 export function buildMap() {
-  const solids = [], windows = [];
-  const B = (x0, z0, x1, z1, y0, y1, kind, color, extra) => solids.push({ x0, y0, z0, x1, y1, z1, kind, color, ...extra });
-  const crate = (x, z, y = 0, s = 1.3) => B(x - s / 2, z - s / 2, x + s / 2, z + s / 2, y, y + s, 'wood', C.madera);
-  const contX = (x, z, color, y = 0) => B(x - 3, z - 1.25, x + 3, z + 1.25, y, y + 2.6, 'metal', color, { cont: true });
-  const contZ = (x, z, color, y = 0) => B(x - 1.25, z - 3, x + 1.25, z + 3, y, y + 2.6, 'metal', color, { cont: true });
-  // Muro con un hueco [a,b] a lo largo del eje pedido
-  const wallX = (x0, x1, z, y0, y1, color, gaps = [], kind = 'metal') => {
-    let s = x0;
-    for (const [a, b, top = 2.7, sill = 0] of [...gaps, [x1, x1]]) {
-      if (a > s) B(s, z - 0.2, a, z + 0.2, y0, y1, kind, color);
-      if (b > a) { if (y0 + top < y1) B(a, z - 0.2, b, z + 0.2, y0 + top, y1, kind, color); if (sill) B(a, z - 0.2, b, z + 0.2, y0, y0 + sill, kind, color); }
-      s = b;
-    }
-  };
-  const wallZ = (z0, z1, x, y0, y1, color, gaps = [], kind = 'metal') => {
-    let s = z0;
-    for (const [a, b, top = 2.7, sill = 0] of [...gaps, [z1, z1]]) {
-      if (a > s) B(x - 0.2, s, x + 0.2, a, y0, y1, kind, color);
-      if (b > a) { if (y0 + top < y1) B(x - 0.2, a, x + 0.2, b, y0 + top, y1, kind, color); if (sill) B(x - 0.2, a, x + 0.2, b, y0, y0 + sill, kind, color); }
-      s = b;
-    }
-  };
+  const { solids, windows, B, crate, contX, contZ, wallX, wallZ } = kit();
 
   // Terrazas del cerro
   B(-32, -32, 32, -16, -1, 3, 'stone', C.piedra);
@@ -85,16 +64,16 @@ export function buildMap() {
   crate(-6, 25); crate(-7.4, 25.2); crate(-6.6, 25.1, 1.3, 1.1); crate(7, 24.5); crate(16, 26.5); crate(-17, 26);
   for (let x = -30; x < 30; x += 4) B(x + 0.05, 30.4, x + 3.95, 30.6, 0, 1, 'rail', C.crema);
 
-  // Límites invisibles
-  for (const [a, b, c, d] of [[-34, -34, -32, 34], [32, -34, 34, 34], [-34, -34, 34, -32], [-34, 30.6, 34, 34]]) B(a, b, c, d, -2, 60, 'none', 0);
-
   const spawns = [[-29, -20, 3], [29, -20, 3], [-13, -21, 3], [13, -21, 3], [-29, -28, 6], [29, -28, 6], [-29, 27, 0], [29, 27, 0], [0, 27, 0], [-24, 12, 0], [24, 12, 0], [-23, -9, 0], [23, -9, 0], [-30.5, 5, 0], [30.5, 5, 0], [0, 21, 0]].map(([x, z, y]) => ({ x, y, z }));
   const pickups = [[0, 0, 3, 'rk'], [-24.5, 18.5, 0, 'rk'], [27, -25.5, 6, 'rk'], [0, 0, 0, 'hp'], [24.5, 18.5, 0, 'hp'], [-27, -25.5, 6, 'hp'], [0, -20, 3, 'hp'], [0, 25.5, 0, 'hp']].map(([x, z, y, type]) => ({ x, y, z, type }));
   return { solids, windows, spawns, pickups };
 }
 
+const shared = [];
+export const theWorld = (i = 0) => (shared[i] ||= new World(i).buildNav()); // un mapa no cambia nunca: basta con uno para el dibujo, el árbitro y los bots
+
 export class World {
-  constructor() { Object.assign(this, buildMap()); }
+  constructor(id = 0) { this.id = id; Object.assign(this, id ? MAPS[id].build() : buildMap()); }
 
   overlap(x, y, z, r, h) {
     for (const b of this.solids)
@@ -132,7 +111,7 @@ export class World {
   // Avanza un cuerpo. wish = dirección deseada (longitud <= 1), en coordenadas del mundo.
   move(b, wish, jump, slide, dt) {
     const R = 0.4;
-    if (slide && b.ground && !b.sliding && !b.slideLock && Math.hypot(b.vx, b.vz) > 4) {
+    if (slide && !(this.water && b.y < 0.3) && b.ground && !b.sliding && !b.slideLock && Math.hypot(b.vx, b.vz) > 4) {
       const v = Math.hypot(b.vx, b.vz), k = Math.min(13, v * 1.55) / v;
       b.vx *= k; b.vz *= k; b.sliding = 0.75;
     }
@@ -144,9 +123,10 @@ export class World {
         else b.slideLock = 0.35;
       }
     } else if (b.slideLock) b.slideLock = Math.max(0, b.slideLock - (slide ? 0 : dt));
-    const h = b.sliding ? 1.1 : 1.8, speed = 8.2;
+    const h = b.sliding ? 1.1 : 1.8, wade = this.water && b.y < 0.3, speed = wade ? 4.2 : 8.2; // en el agua se avanza a media marcha
     const k = b.sliding ? 0.6 * dt : b.ground ? Math.min(1, 13 * dt) : (wish.x || wish.z ? Math.min(1, 2.6 * dt) : 0);
     b.vx += (wish.x * speed - b.vx) * k; b.vz += (wish.z * speed - b.vz) * k;
+    const walked = b.ground && !jump && b.vy <= 0;
     if (jump && b.ground) { b.vy = 8.3; b.ground = false; }
     b.vy = Math.max(-40, b.vy - 22 * dt);
 
@@ -169,6 +149,14 @@ export class World {
         b.vy = 0;
       } else if (b.y <= 0) { b.y = 0; b.vy = 0; b.ground = true; } else if (b.vy < -1.5) b.ground = false;
     }
+    // Al bajar un escalón se sigue pisando el suelo en vez de caer a saltitos
+    if (walked && b.vy < 0) { const f = this.floor(b.x, b.y, b.z, R); if (b.y - f <= STEP + 0.02) { b.y = f; b.vy = 0; b.ground = true; } }
+  }
+
+  floor(x, y, z, r) { // altura del suelo bajo unos pies en y
+    let f = 0;
+    for (const b of this.solids) if (b.y1 <= y + 0.01 && b.y1 > f && x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1) f = b.y1;
+    return f;
   }
 
   // Rejilla de 1 m con varias alturas por celda
@@ -185,15 +173,15 @@ export class World {
       }
     }
     const at = (x, z) => cells.get(Math.floor(x) + ',' + Math.floor(z)) || [];
-    const link = (a, dx, dz) => at(a.x + dx, a.z + dz).filter(b => b.y - a.y <= STEP && a.y - b.y <= 3.3 && !this.overlap((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.02, (a.z + b.z) / 2, 0.4, 1.8));
+    const link = (a, dx, dz) => at(a.x + dx, a.z + dz).filter(b => b.y - a.y <= STEP && a.y - b.y <= 7 && !this.overlap((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.02, (a.z + b.z) / 2, 0.4, 1.8));
     for (const a of nodes) {
       const side = {};
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const l = link(a, dx, dz); side[dx + ',' + dz] = l.some(b => Math.abs(b.y - a.y) < 0.1);
-        for (const b of l) a.to.push([b.i, 1 + Math.abs(b.y - a.y) * 0.4]);
+        for (const b of l) a.to.push([b.i, (this.water && b.y < 0.3 ? 2.6 : 1) + Math.abs(b.y - a.y) * (a.y - b.y > 3.3 ? 1.5 : 0.4)]);
       }
       for (const dx of [1, -1]) for (const dz of [1, -1]) if (side[dx + ',0'] && side['0,' + dz])
-        for (const b of link(a, dx, dz)) if (Math.abs(b.y - a.y) < 0.1) a.to.push([b.i, 1.42]);
+        for (const b of link(a, dx, dz)) if (Math.abs(b.y - a.y) < 0.1) a.to.push([b.i, this.water && b.y < 0.3 ? 3.7 : 1.42]);
     }
     this.nodes = nodes; this.cells = at;
     // Solo son destinos válidos los nodos alcanzables desde la plaza
@@ -204,18 +192,24 @@ export class World {
     return this;
   }
 
-  nearest(p) {
+  nearest(p, open) { // open: prefiere un nodo al que se llegue en línea recta
     let best = null, bd = 1e9;
     for (let r = 0; r <= 3 && !best; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++)
       for (const n of this.cells(p.x + dx, p.z + dz)) {
         const d = Math.hypot(n.x - p.x, n.z - p.z) + Math.abs(n.y - p.y) * 3 + (n.y > p.y + STEP ? 5 : 0);
-        if (d < bd) { bd = d; best = n; }
+        if (d < bd && (!open || this.free(p, n))) { bd = d; best = n; }
       }
     return best;
   }
 
+  free(p, n) { // ¿cabe el cuerpo entre un punto y otro cercano?
+    const y = Math.max(p.y, n.y) + 0.02, k = Math.ceil(Math.hypot(n.x - p.x, n.z - p.z) / 0.3) || 1;
+    for (let i = 1; i <= k; i++) if (this.overlap(p.x + (n.x - p.x) * i / k, y, p.z + (n.z - p.z) * i / k, 0.35, 1.7)) return false;
+    return true;
+  }
+
   path(from, to) {
-    const a = this.nearest(from), z = this.nearest(to);
+    const a = this.nearest(from, true) || this.nearest(from), z = this.nearest(to);
     if (!a || !z) return [];
     const { nodes } = this, g = new Map([[a.i, 0]]), prev = new Map(), done = new Set(), heap = [[0, a.i]];
     const push = e => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };

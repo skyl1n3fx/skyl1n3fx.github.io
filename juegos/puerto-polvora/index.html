@@ -15,13 +15,16 @@
 
 <main id="menu">
   <div class="door">
-    <h1>Puerto<br>Pólvora</h1>
+    <h1>Puerto <br>Pólvora</h1>
     <p>Un puerto de cerros, cuatro armas y cuatro minutos para mandar en el muelle.</p>
     <label for="name">Tu nombre</label>
     <input id="name" maxlength="14" autocomplete="off" spellcheck="false">
     <button id="quick" class="go">Jugar ahora</button>
+    <button id="cancel" class="go">Cancelar</button>
     <div class="row"><button id="make">Crear sala</button><button id="solo">Solo con bots</button></div>
     <form id="joinf" class="row"><input id="code" maxlength="5" placeholder="Código" aria-label="Código de sala" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Entrar</button></form>
+    <div id="lvl"><span id="lvlt">Bots</span><div id="bots" role="radiogroup" aria-labelledby="lvlt"></div></div>
+    <div id="mapl"><label for="map">Mapa</label><select id="map"><option value="-1">Todos por turnos</option></select><select id="foes" aria-label="Cuántos bots"></select></div>
     <p id="status" role="status"></p>
   </div>
 </main>
@@ -32,11 +35,15 @@
   <div id="mark"><i></i><i></i></div>
   <div id="nums"></div>
   <div id="top"><span id="rank"></span><strong id="clock">4:00</strong><span id="lead"></span></div>
+  <p id="link"></p>
   <ol id="feed"></ol>
   <div id="note"></div>
+  <button id="room" hidden><strong>Sala <span id="roomc"></span></strong><span id="roomt"></span></button>
+  <p id="coach"></p>
   <div id="life"><strong id="hp">100</strong><div class="bar"><i id="hpb"></i></div></div>
   <div id="arms"><ol id="slots"></ol><div id="ammo"><strong id="mag">30</strong><span id="res"></span></div><div class="bar"><i id="rel"></i></div></div>
-  <div id="dead"><b>(×_×)</b><p id="deadt"></p><span id="deadc"></span></div>
+  <div id="dead"><b>(×_×)</b><p id="deadt"></p><span id="deadc"></span><small id="tip"></small></div>
+  <div id="relay"><b>(・_・;)</b><p>Se fue el anfitrión</p><span>Buscando a alguien que siga con la sala…</span></div>
 </div>
 
 <div id="touch">
@@ -49,16 +56,23 @@
   <button id="tmenu" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 4v16M16 4v16"/></svg></button>
 </div>
 
-<section id="board"><h2 id="boardt">Marcador</h2><table><thead><tr><th></th><th>Bajas</th><th>Muertes</th></tr></thead><tbody id="rows"></tbody></table><p id="boardn"></p></section>
+<section id="board"><h2 id="boardt">Marcador</h2><table><thead><tr><th></th><th>Bajas</th><th>Muertes</th></tr></thead><tbody id="rows"></tbody></table>
+  <div id="mine"><p>Te ganaste el apodo <strong id="nick"></strong></p><div id="nums2"></div><p id="record"></p>
+  <button id="again" class="go"><span id="againt">Revancha ya</span><small id="againk">Clic o Enter</small></button><span id="againn"></span></div>
+  <p id="boardn"></p></section>
+<div id="click"><p>Haz clic para jugar</p><span>Esc suelta el ratón y pausa</span></div>
 
 <section id="pause">
   <div class="sheet">
     <h2>En pausa</h2>
+    <p id="live">La partida sigue sin ti: aquí hay más gente jugando.</p>
     <button id="resume" class="go">Volver a la pelea</button>
     <div id="share"><span>Sala <strong id="sharec"></strong></span><button id="copy">Copiar enlace</button></div>
     <label for="sens">Sensibilidad</label><input id="sens" type="range" min="0.2" max="3" step="0.05">
     <label for="vol">Volumen</label><input id="vol" type="range" min="0" max="1" step="0.02">
-    <dl id="keys"><dt>WASD</dt><dd>moverse</dd><dt>Espacio</dt><dd>saltar</dd><dt>Mayús</dt><dd>deslizarse</dd><dt>Clic</dt><dd>disparar</dd><dt>Clic der.</dt><dd>apuntar</dd><dt>R</dt><dd>recargar</dd><dt>1 a 4</dt><dd>cambiar arma</dd><dt>Tab</dt><dd>marcador</dd></dl>
+    <label for="mus">Música</label><input id="mus" type="range" min="0" max="1" step="0.02">
+    <label id="aidl"><input id="aid" type="checkbox"> Ayuda de puntería</label>
+    <dl id="keys"><dt>WASD</dt><dd>moverse</dd><dt>Espacio</dt><dd>saltar</dd><dt>Mayús</dt><dd>deslizarse</dd><dt>Clic</dt><dd>disparar</dd><dt>Clic der.</dt><dd>apuntar</dd><dt>R</dt><dd>recargar</dd><dt>1 a 4</dt><dd>cambiar arma</dd><dt>Q</dt><dd>arma anterior</dd><dt>Tab</dt><dd>marcador</dd><dt>Esc</dt><dd>pausa</dd></dl>
     <button id="leave">Salir al menú</button>
   </div>
 </section>

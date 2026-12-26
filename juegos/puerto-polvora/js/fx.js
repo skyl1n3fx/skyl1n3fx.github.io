@@ -14,13 +14,14 @@ export class FX {
     this.tr = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.8 }), TR); this.tl = [...Array(TR)].map(() => ({ life: 0 })); this.ti = 0;
     for (const o of [this.bits, this.dec, this.tr]) { for (let i = 0; i < o.count; i++) o.setMatrixAt(i, hide); o.frustumCulled = false; scene.add(o); }
     for (let i = 0; i < N; i++) this.bits.setColorAt(i, col.set(0xffffff));
-    const flashTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 2, 64, 64, 62); r.addColorStop(0, '#fff'); r.addColorStop(0.25, 'rgba(255,225,140,.95)'); r.addColorStop(0.6, 'rgba(255,130,40,.35)'); r.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
+    const flashTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 2, 64, 64, 62); r.addColorStop(0, '#fff'); r.addColorStop(0.25, 'rgba(255,225,140,.95)'); r.addColorStop(0.6, 'rgba(255,130,40,.35)'); r.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = r; g.translate(64, 64); for (let i = 0; i < 7; i++) { g.rotate(0.9); const l = 34 + (i * 37) % 29; g.beginPath(); g.moveTo(0, -9); g.lineTo(l, 0); g.lineTo(0, 9); g.fill(); } g.translate(-64, -64); g.beginPath(); g.arc(64, 64, 30, 0, 7); g.fill(); return new T.CanvasTexture(c); })();
     this.flashMat = new T.SpriteMaterial({ map: flashTex, blending: T.AdditiveBlending, depthWrite: false, fog: false });
     this.fl = [...Array(12)].map(() => { const o = new T.Sprite(this.flashMat.clone()); o.visible = false; scene.add(o); return { o, life: 0 }; }); this.fi = 0;
     this.light = new T.PointLight(0xffb45e, 0, 16, 1.6); scene.add(this.light);
     this.rings = [...Array(4)].map(() => { const o = new T.Mesh(new T.SphereGeometry(1, 20, 12), new T.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, depthWrite: false })); o.visible = false; scene.add(o); return { o, life: 0 }; }); this.ri = 0;
     this.rockets = [];
   }
+  setWorld(w) { this.world = w; for (let i = 0; i < DEC; i++) this.dec.setMatrixAt(i, hide); this.dec.instanceMatrix.needsUpdate = true; this.rockets.slice().forEach(r => this.drop(r)); }
   bit(x, y, z, vx, vy, vz, size, life, color, g = 14, drag = 0) { Object.assign(this.p[this.pi], { x, y, z, vx, vy, vz, size, life, max: life, g, drag }); this.bits.setColorAt(this.pi, col.set(color)); this.bits.instanceColor.needsUpdate = true; this.pi = (this.pi + 1) % N; }
   flash(p, size, life = 0.05) { const f = this.fl[this.fi++ % 12]; f.o.position.copy(p); f.o.scale.setScalar(size); f.o.material.rotation = Math.random() * 6; f.o.visible = true; f.life = f.max = life; this.light.position.copy(p); this.light.intensity = size * 22; }
   tracer(a, b) { const t = this.tl[this.ti]; const d = v.copy(b).sub(a), l = d.length(); if (l < 2) return; t.a = a.clone(); t.d = d.clone().divideScalar(l); t.l = l; t.s = 0; t.life = l / 190; t.i = this.ti; this.ti = (this.ti + 1) % TR; }
@@ -31,7 +32,9 @@ export class FX {
   }
   hit(p, color, n = 7) { for (let i = 0; i < n; i++) this.bit(p.x, p.y, p.z, rr(-3, 3), rr(0, 4), rr(-3, 3), rr(0.03, 0.07), rr(0.3, 0.6), i % 3 ? color : 0xfff3d6); }
   confetti(p, color) { for (let i = 0; i < 34; i++) this.bit(p.x, p.y + rr(0.3, 1.6), p.z, rr(-5, 5), rr(1, 8), rr(-5, 5), rr(0.04, 0.12), rr(0.5, 1.2), i % 4 ? color : 0xfff3d6); }
-  shell(p, d) { this.bit(p.x, p.y, p.z, -d.z * 2.5 + rr(-0.4, 0.4), 2.4, d.x * 2.5 + rr(-0.4, 0.4), 0.014, 0.6, 0xe0ac46); }
+  shell(p, d, size = 0.014, color = 0xe0ac46) { this.bit(p.x, p.y, p.z, -d.z * 2.5 + rr(-0.4, 0.4), 2.4, d.x * 2.5 + rr(-0.4, 0.4), size, 0.7, color); }
+  puff(p, d, n, size) { for (let i = 0; i < n; i++) { const s = rr(1, 5); this.bit(p.x, p.y, p.z, d.x * s + rr(-0.5, 0.5), d.y * s + rr(0, 0.6), d.z * s + rr(-0.5, 0.5), size * rr(0.6, 1.3), rr(0.3, 0.7), i % 2 ? 0xd8cfc4 : 0xb9aea4, -0.8, 5); } }
+  fiesta(p, colors) { for (let i = 0; i < 6; i++) this.bit(p.x + rr(-1.4, 1.4), p.y + rr(2.4, 3.2), p.z + rr(-1.4, 1.4), rr(-1, 1), rr(0, 2), rr(-1, 1), rr(0.03, 0.07), rr(1.2, 2), colors[Math.floor(Math.random() * colors.length)], 3, 1.5); }
   boom(p) {
     this.flash(p, 9, 0.14); this.light.intensity = 420;
     for (let i = 0; i < 60; i++) { const a = rr(0, 6.28), e = rr(-0.2, 1), sp = rr(3, 13), c = Math.sqrt(Math.max(0, 1 - e * e)); this.bit(p.x, p.y, p.z, Math.cos(a) * c * sp, e * sp, Math.sin(a) * c * sp, rr(0.05, 0.3), rr(0.25, 0.7), [0xfff0b8, 0xffb23e, 0xf26a24, 0x4b423c][i % 4], 6, 3); }

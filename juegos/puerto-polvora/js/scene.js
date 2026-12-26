@@ -1,6 +1,7 @@
 // Todo lo que se ve del puerto: mapa jugable, cerros, mar, grúa, barco y cielo.
 import * as T from 'three';
 import { COLORS as C } from './world.js';
+import { THEMES, decorate, sky as skyOf } from './themes.js';
 
 const PAINT = [0xc8402b, 0x1f7f8c, 0xe9a92c, 0x2c5fa3, 0xe58a8f, 0x7dbb9a, 0xf0e2c4, 0xe06f2b, 0x9c5a86, 0xd9d3c3, 0x5b9bbf, 0xf2c84b];
 export const SUN = new T.Vector3(-0.62, 0.5, 0.6).normalize();
@@ -27,6 +28,8 @@ const TEX = {
     for (let i = 0; i < 6; i++) { const w = s / 6, v = 215 + rnd() * 40; g.fillStyle = `rgb(${v},${v - 6},${v - 14})`; g.fillRect(0, i * w, s, w); g.fillStyle = 'rgba(40,20,5,.55)'; g.fillRect(0, i * w, s, 3); for (let k = 0; k < 9; k++) { g.fillStyle = `rgba(70,40,15,${rnd() * 0.18})`; g.fillRect(rnd() * s, i * w + rnd() * w, 40 + rnd() * 120, 1.5); } }
   }),
   stone: () => tex(256, (g, s) => { g.fillStyle = '#eee'; g.fillRect(0, 0, s, s); speckle(g, s, 1500, 0.1); g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 2; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) g.strokeRect(c * s / 2 + (r % 2) * s / 4 - s / 4, r * s / 4, s / 2, s / 4); }),
+  sand: () => tex(256, (g, s) => { g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, s, s); speckle(g, s, 2200, 0.09); g.lineWidth = 3; for (let i = 0; i < 9; i++) { g.strokeStyle = `rgba(${i % 2 ? '0,0,0' : '255,255,255'},.07)`; g.beginPath(); for (let x = 0; x <= s; x += 8) g.lineTo(x, (i + 0.5) * s / 9 + Math.sin(x / s * 6.283 + i) * 7); g.stroke(); } }),
+  snow: () => tex(256, (g, s) => { g.fillStyle = '#f6f6f6'; g.fillRect(0, 0, s, s); for (let i = 0; i < 40; i++) { const x = rnd() * s, y = rnd() * s, q = 14 + rnd() * 40, l = g.createRadialGradient(x, y, 1, x, y, q); l.addColorStop(0, `rgba(${rnd() < 0.5 ? '170,195,215' : '255,255,255'},.35)`); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(0, 0, s, s); } speckle(g, s, 500, 0.05); }),
   cobble: () => tex(512, (g, s) => { g.fillStyle = '#8b8278'; g.fillRect(0, 0, s, s); const n = 12, w = s / n; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const v = 205 + rnd() * 50; g.fillStyle = `rgb(${v},${v - 8 * rnd()},${v - 16 * rnd()})`; g.beginPath(); g.roundRect(((c + (r % 2) * 0.5) * w) % s + 2, r * w + 2, w - 4, w - 4, 9); g.fill(); } speckle(g, s, 1200, 0.1); }),
 };
 
@@ -68,15 +71,38 @@ const hill = (x, z) => { // altura de los cerros alrededor de la bahía
   return Math.min(46, h) * (0.85 + 0.2 * Math.sin(x * 0.07) + 0.15 * Math.sin(z * 0.09 + x * 0.03)) + (n ? 2.5 : 0);
 };
 
-export function buildScene(world, scene) {
-  const mats = {};
+// Mar compartido por los mapas de costa
+function water(uT, fog, deep, shallow, glint, sun, night) {
+  return new T.Mesh(new T.PlaneGeometry(1400, 900).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+    uniforms: { t: uT, sun: { value: sun }, fog: { value: fog }, a: { value: new T.Color(deep) }, b: { value: new T.Color(shallow) }, r: { value: new T.Color(glint) }, k: { value: night } },
+    vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+    fragmentShader: `varying vec3 w;uniform float t,k;uniform vec3 sun,fog,a,b,r;
+      void main(){vec2 p=w.xz;float d=distance(cameraPosition,w);float f=1./(1.+d*.012);
+      vec2 g=vec2(cos(p.x*.55+t*1.1+sin(p.y*.31+t*.6)*1.6)+.6*cos(p.x*1.7-p.y*1.1+t*1.9),cos(p.y*.73-t*.9+sin(p.x*.27)*1.8)+.6*cos(p.y*1.9+p.x*.8-t*1.6))*.11*f;
+      vec3 n=normalize(vec3(g.x,1.,g.y)),v=normalize(cameraPosition-w);float fr=pow(1.-max(dot(n,v),0.),4.);
+      vec3 c=mix(a,b,clamp(g.x*3.+.5,0.,1.));c=mix(c,r,fr*.6);c+=r*pow(max(dot(reflect(-v,n),sun),0.),120.)*k;
+      c=mix(c,fog,smoothstep(120.,480.,d));gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` }));
+}
+
+// Devuelve { root, fog, tick, exposure, key, fill }: un mapa completo, listo para mostrar u ocultar
+let mats = null;
+function materials() {
+  if (mats) return mats; mats = {};
   for (const k in TEX) mats[k] = new T.MeshStandardMaterial({ map: TEX[k](), vertexColors: true, roughness: k === 'metal' ? 0.62 : 0.92, metalness: k === 'metal' ? 0.12 : 0 });
   mats.flat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
   mats.glow = new T.MeshBasicMaterial({ vertexColors: true });
+  return mats;
+}
+
+export function buildScene(world, parent) {
+  const scene = new T.Group(), mats = materials(), theme = THEMES[world.id]; parent.add(scene);
   const b = Object.fromEntries(Object.keys(mats).map(k => [k, new Batch()]));
 
   // Suelo de adoquines
-  b.cobble.box(-34, -2, -18, 34, 0, 31, 0xc7b49a);
+  if (theme?.wet) { /* el fondo es el mar */ } else if (theme) b[theme.ground[0]].box(-34, -2, -34, 34, 0, 31, theme.ground[1]); else b.cobble.box(-34, -2, -18, 34, 0, 31, 0xc7b49a);
   for (const s of world.solids) {
     if (s.kind === 'none') continue;
     const { x0, y0, z0, x1, y1, z1, color } = s;
@@ -109,6 +135,7 @@ export function buildScene(world, scene) {
       for (const x of [x0 - e, x1 - 0.14]) for (const z of [z0 - e, z1 - 0.14]) b.flat.box(x, y0, z, x + 0.14 + e, y1, z + 0.14 + e, d);
     }
   }
+  if (theme) return themed(world, scene, b, mats, theme);
   // Baldosas de la terraza, borde del muelle, línea amarilla
   b.stone.box(-32, 2.9, -32, 32, 3.012, -16.02, 0xd9b98f);
   b.stone.box(-34, -1, 30.3, 34, 0.12, 31.2, 0xe9a92c);
@@ -218,12 +245,10 @@ export function buildScene(world, scene) {
       #include <colorspace_fragment>
       }` }));
   sky.frustumCulled = false; scene.add(sky);
-  scene.fog = new T.Fog(fog, 60, 330);
+  const mist = new T.Fog(fog, 60, 330);
 
   // Luz: sol bajo y cálido, relleno frío del cielo
-  const sun = new T.DirectionalLight(0xffd9a8, 3.6); sun.position.copy(SUN).multiplyScalar(80);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
-  Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 40, bottom: -34, near: 10, far: 170 });
+  const sun = sunlight(0xffd9a8, 3.6, SUN);
   scene.add(sun, new T.HemisphereLight(0xb9dcec, 0xb08a63, 1.55));
 
   // Gaviotas
@@ -232,9 +257,24 @@ export function buildScene(world, scene) {
     const l = new T.Mesh(wing, m), r = new T.Mesh(wing, m); r.scale.x = -1; s.add(l, r); s.userData = { l, r, a: i * 0.7, R: 14 + i * 3.4, h: 15 + (i * 7) % 11, s: 0.16 + (i % 3) * 0.04 }; scene.add(s); return s;
   });
 
-  return t => {
+  return { root: scene, fog: mist, exposure: 0.92, key: [0xffdcae, 3.2], fill: [0xc4e4f0, 1.9], tick: t => {
     uT.value = t;
     const k = Math.sin(t * 0.12) * 0.5 + 0.5; car.position.copy(A).lerp(Z, k * k * (3 - 2 * k));
     for (const s of gulls) { const u = s.userData, a = u.a + t * u.s; s.position.set(Math.cos(a) * u.R, u.h + Math.sin(t + u.a), 18 + Math.sin(a) * u.R); s.rotation.y = -a - Math.PI; const f = Math.sin(t * 6 + u.a) * 0.45 * (Math.sin(t * 0.7 + u.a) > 0 ? 1 : 0.15); u.l.rotation.z = f; u.r.rotation.z = -f; }
-  };
+  } };
+}
+
+function sunlight(color, power, at) {
+  const sun = new T.DirectionalLight(color, power); sun.position.copy(at).multiplyScalar(80);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+  Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 40, bottom: -34, near: 10, far: 170 });
+  return sun;
+}
+
+function themed(world, scene, b, mats, th) {
+  const uT = { value: 0 }, fog = new T.Color(th.fog[0]);
+  const move = decorate(world.id, { scene, b, rnd, pick, uT, T0: tex, water: (a, c, g, k = 1.6) => water(uT, fog, a, c, g, th.sun, k) });
+  for (const k in b) if (b[k].p.length) scene.add(b[k].mesh(mats[k], k !== 'glow'));
+  scene.add(skyOf(th.sky, th.sun, uT), sunlight(...th.light, th.sun), new T.HemisphereLight(...th.hemi));
+  return { root: scene, fog: new T.Fog(fog, th.fog[1], th.fog[2]), exposure: th.exposure, key: th.key, fill: [th.fill[0], th.fill[2]], tick: t => { uT.value = t; move(t); } };
 }

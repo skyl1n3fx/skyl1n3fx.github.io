@@ -1,18 +1,23 @@
 // Árbitro de la partida. Corre en el navegador del anfitrión: vida, bajas, reapariciones, objetos y bots.
-import { World } from './world.js';
-import { WEAPONS, ROCKET_SPEED, MAX_ROCKETS, dirOf, spreadDir, rayPlayer, splashDamage, falloff, heightOf } from './weapons.js';
+import { theWorld } from './world.js';
+import { MAPS } from './maps.js';
+import { WEAPONS, ROCKET_SPEED, MAX_ROCKETS, dirOf, spreadDir, pelletDir, rayPlayer, splashDamage, falloff, heightOf, toSegment, } from './weapons.js';
 
-export const ROUND = 240, PAUSE = 12, MAX_HUMANS = 8, RESPAWN = 3;
-const BOT_NAMES = ['El Gaviota', 'Doña Pólvora', 'Marrasquino', 'Capitán Cacho', 'La Chinchilla', 'Tuerto Tito', 'Perla Negra', 'Pan con Palta'];
+export const ROUND = 240, PAUSE = 12, MAX_HUMANS = 12, RESPAWN = 2.5, SHIELD = 2.5;
+// Cómo pelean los bots: puntería, reacción en segundos y parte del daño que hacen
+export const LEVELS = [{ name: 'Tranquilos', skill: [0, 0.25], react: 1.05, dmg: 0.34 }, { name: 'Con oficio', skill: [0.25, 0.65], react: 0.75, dmg: 0.5 }, { name: 'Bravos', skill: [0.6, 0.95], react: 0.62, dmg: 0.72 }, { name: 'Leyenda', skill: [0.9, 1], react: 0.42, dmg: 0.95 }];
+const BOT_NAMES = ['El Gaviota', 'Doña Pólvora', 'Marrasquino', 'Capitán Cacho', 'La Chinchilla', 'Tuerto Tito', 'Perla Negra', 'Pan con Palta', 'Contramaestre', 'La Sirena', 'Pata de Palo', 'Don Timón'];
 const num = (v, lo, hi) => (typeof v === 'number' && v >= lo && v <= hi ? v : null);
+const gun = w => (Number.isInteger(w) && w >= 0 && w < WEAPONS.length ? WEAPONS[w] : null), triple = (a, m) => Array.isArray(a) && a.length === 3 && a.every(n => num(n, -m, m) !== null);
+const eyeOf = p => ({ x: p.x, y: p.y + (p.fl & 1 ? 0.95 : 1.6), z: p.z });
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 export const cleanName = n => (String(n ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 14) || 'Anónimo');
 
 export class Match {
   // send(id, msg): id null = a todos
-  constructor({ send = () => {}, size = 6, world = null, rnd = Math.random } = {}) {
-    this.send = send; this.size = size; this.rnd = rnd;
-    this.world = world || new World(); if (!this.world.nodes) this.world.buildNav();
+  constructor({ send = () => {}, size = 6, world = null, map = 0, rotate = true, rnd = Math.random, level = 1, room = false } = {}) {
+    this.send = send; this.size = size; this.rnd = rnd; this.level = LEVELS[level] || LEVELS[1]; this.room = room;
+    this.rotate = rotate && !world; this.world = world || theWorld(map); if (!this.world.nodes) this.world.buildNav();
     this.players = new Map(); this.nextId = 1; this.t = 0; this.snapAt = 0;
     this.phase = 'play'; this.left = ROUND; this.rockets = [];
     this.items = this.world.pickups.map(p => ({ ...p, on: true, back: 0 }));
@@ -24,8 +29,8 @@ export class Match {
   add(name, bot = false) {
     const used = new Set([...this.players.values()].map(p => p.c));
     let c = 0; while (used.has(c)) c++;
-    const p = { id: this.nextId++, name: cleanName(name), bot, c, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, slideLock: 0, yaw: 0, pitch: 0, w: 0, fl: 0, hp: 100, alive: false, k: 0, d: 0, streak: 0, inv: 0, dead: 0, hurt: -99, budget: 200, life: 0 };
-    if (bot) p.ai = { skill: 0.25 + this.rnd() * 0.55, path: [], repath: 0, see: 0, target: null, seen: 0, cool: 0, ammo: 30, strafe: 1, swap: 0, ex: 0, ey: 0, stuck: 0, lx: 0, lz: 0, last: null };
+    const p = { id: this.nextId++, name: cleanName(name), bot, c, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, slideLock: 0, yaw: 0, pitch: 0, w: 0, fl: 0, hp: 100, alive: false, k: 0, d: 0, streak: 0, inv: 0, dead: 0, hurt: -99, budget: 200, life: 0, run: 30, sAt: 0, next: [0, 0, 0, 0], shot: null, air: [], ready: false, fixAt: -9 };
+    if (bot) p.ai = { skill: this.level.skill[0] + this.rnd() * (this.level.skill[1] - this.level.skill[0]), slide: 0, path: [], repath: 0, see: 0, target: null, seen: 0, cool: 0, ammo: 30, strafe: 1, swap: 0, ex: 0, ey: 0, stuck: 0, lx: 0, lz: 0, last: null };
     this.players.set(p.id, p);
     this.spawn(p);
     return p;
@@ -36,13 +41,23 @@ export class Match {
     const bot = [...this.players.values()].filter(p => p.bot).sort((a, b) => a.k - b.k)[0];
     if (bot && this.players.size >= this.size) this.players.delete(bot.id);
     const p = this.add(name);
-    this.send(p.id, { t: 'hi', id: p.id, phase: this.phase, left: r2(this.left), items: this.items.map(i => i.on ? 1 : 0), roster: this.roster() });
+    this.send(p.id, { t: 'hi', id: p.id, map: this.world.id, phase: this.phase, left: r2(this.left), items: this.items.map(i => i.on ? 1 : 0), roster: this.roster() });
     this.send(p.id, this.spawnMsg(p));
-    this.send(null, { t: 'roster', roster: this.roster() });
+    // En una sala privada se practica con bots mientras se espera; al llegar el primer invitado se empieza de cero
+    if (this.room && this.humans() === 2 && this.phase === 'play' && this.left < ROUND - 12) this.begin(p.id); else this.send(null, { t: 'roster', roster: this.roster() });
+    this.votes();
     return p.id;
   }
 
-  leave(id) { if (this.players.delete(id)) { this.fill(); this.send(null, { t: 'roster', roster: this.roster() }); } }
+  leave(id) { if (this.players.delete(id)) { this.rockets = this.rockets.filter(r => r.id !== id); this.fill(); this.send(null, { t: 'roster', roster: this.roster() }); this.votes(); } }
+
+  // Revancha: si todas las personas la piden, no se espera al reloj
+  votes() {
+    if (this.phase !== 'end') return;
+    const h = [...this.players.values()].filter(p => !p.bot), n = h.filter(p => p.ready).length;
+    this.send(null, { t: 'ready', n, of: h.length });
+    if (n && n === h.length) this.left = Math.min(this.left, 0.8);
+  }
 
   fill() {
     while (this.players.size < this.size) {
@@ -56,59 +71,116 @@ export class Match {
 
   spawnMsg(p) { return { t: 'spawn', id: p.id, x: p.x, y: p.y, z: p.z, yaw: r3(p.yaw), life: p.life }; }
 
+  // Reaparición: a distancia media de los rivales, sin nadie mirando, y ni donde uno acaba de caer ni donde apareció el anterior
   spawn(p) {
-    let best = null, bs = -1;
-    for (const s of this.world.spawns) {
-      let near = 40;
-      for (const q of this.players.values()) if (q !== p && q.alive) near = Math.min(near, Math.hypot(q.x - s.x, (q.y - s.y) * 2, q.z - s.z));
-      const score = near + this.rnd() * 8;
+    const W = this.world, spots = [...W.spawns], now = this.t;
+    this.used = (this.used || []).filter(u => now - u.t < 9);
+    for (let i = 0; i < 40 && spots.length < W.spawns.length + 12; i++) { const n = W.goals[Math.floor(this.rnd() * W.goals.length)]; if (n.to.length >= 8 && !(W.water && n.y < 0.3) && !W.overlap(n.x, n.y + 0.02, n.z, 0.42, 1.8)) spots.push(n); }
+    let best = null, bs = -1e9;
+    for (const s of spots) {
+      let near = 60; for (const q of this.players.values()) if (q !== p && q.alive) near = Math.min(near, Math.hypot(q.x - s.x, (q.y - s.y) * 2, q.z - s.z));
+      let score = Math.min(near, 26) * 1.6 - Math.max(0, near - 34) * 0.4 + this.rnd() * 7;
+      for (const u of this.used) if (Math.hypot(u.x - s.x, u.z - s.z) < 7) score -= 12;
+      if (p.life && Math.hypot(p.sx - s.x, p.sz - s.z) < 7) score -= 24;
+      if (score > bs && near < 45 && this.seen(s, p)) score -= 30;
       if (score > bs) { bs = score; best = s; }
     }
-    Object.assign(p, { x: best.x, y: best.y, z: best.z, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, hp: 100, alive: true, inv: this.t + 1.5, yaw: Math.atan2(best.x, best.z), pitch: 0, streak: 0, fl: 0 });
+    p.sx = best.x; p.sz = best.z; this.used.push({ x: best.x, z: best.z, t: now, id: p.id });
+    // Se aparece mirando hacia donde hay más espacio, con preferencia por el centro
+    const e = { x: best.x, y: best.y + 1.5, z: best.z }, home = Math.atan2(best.x, best.z); let face = home, fs = -1;
+    for (let i = 0; i < 12; i++) { const a = home + i * Math.PI / 6, h = W.raycast(e, dirOf(a, 0), 24), v = (h ? h.t : 24) + Math.cos(a - home) * 7; if (v > fs) { fs = v; face = a; } }
+    Object.assign(p, { x: best.x, y: best.y, z: best.z, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, hp: 100, alive: true, inv: this.t + (p.bot || p.life ? SHIELD : 5), /* quien acaba de llegar tiene un respiro */ run: 30, shot: null, air: [], yaw: Math.atan2(Math.sin(face), Math.cos(face)), pitch: 0, streak: 0, fl: 0 });
     p.life++; // descarta mensajes de posición de la vida anterior
     if (p.ai) { Object.assign(p.ai, { path: [], repath: 0, target: null, ammo: 30, last: null }); p.w = [0, 0, 0, 1, 1, 2, 3][Math.floor(this.rnd() * 7)]; }
     this.send(null, this.spawnMsg(p));
+  }
+
+  seen(s, me) { // ¿alguien vería a quien aparezca aquí?
+    const e = { x: s.x, y: s.y + 1.4, z: s.z };
+    for (const q of this.players.values()) if (q !== me && q.alive && Math.hypot(q.x - s.x, q.z - s.z) < 40 && this.world.clear(eyeOf(q), e)) return true;
+    return false;
+  }
+
+  // Devuelve a alguien a donde el árbitro sabe que está
+  fix(p) { if (this.t - p.fixAt < 0.15) return; p.fixAt = this.t; this.send(p.id, { t: 'fix', life: p.life, s: [r2(p.x), r2(p.y), r2(p.z)] }); }
+  place(id, x, y, z) { const p = this.players.get(id); if (p) { Object.assign(p, { x, y, z, vx: 0, vz: 0, run: 1, fixAt: -9 }); this.fix(p); } }
+
+  // ¿Pudo salir de los ojos de p una bala que terminó en e? Se prueba también algo más adelante y atrás por el retraso.
+  sees(p, e) {
+    const o = eyeOf(p);
+    for (const k of [0, 0.08, -0.08, 0.16]) { const a = { x: o.x + p.vx * k, y: o.y, z: o.z + p.vz * k }, l = Math.hypot(e.x - a.x, e.y - a.y, e.z - a.z); if (l < 1.2) return true; const q = (l - 0.6) / l; if (this.world.clear(a, { x: a.x + (e.x - a.x) * q, y: a.y + (e.y - a.y) * q, z: a.z + (e.z - a.z) * q })) return true; }
+    return false;
   }
 
   // Mensajes de los jugadores. Todo lo que llega de fuera se valida.
   recv(id, m) {
     const p = this.players.get(id);
     if (!p || p.bot || !m || typeof m !== 'object') return;
+    if (m.t === 'ping') { if (num(m.at, 0, 1e13) !== null) this.send(id, { t: 'pong', at: m.at }); return; }
     if (m.t === 's') {
       if (!p.alive || m.life !== p.life || !Array.isArray(m.s)) return;
       const [x, y, z, yaw, pitch, w, fl] = m.s;
-      if (num(x, -33, 33) === null || num(y, -1, 40) === null || num(z, -33, 33) === null || num(yaw, -1e4, 1e4) === null || num(pitch, -1.6, 1.6) === null) return;
-      Object.assign(p, { x, y, z, yaw, pitch, w: WEAPONS[w] ? w : 0, fl: fl & 7 });
+      if (num(x, -33, 33) === null || num(y, -1, 40) === null || num(z, -33, 33) === null || num(yaw, -1e4, 1e4) === null || num(pitch, -1.6, 1.6) === null || !gun(w) || !Number.isInteger(fl)) return;
+      // Ni teletransportes, ni carreras imposibles, ni cuerpos dentro de un muro
+      const step = Math.hypot(x - p.x, z - p.z) + Math.max(0, y - p.y) * 0.5;
+      if (step > p.run || this.world.overlap(x, y + 0.06, z, 0.25, 0.9)) return this.fix(p);
+      const el = Math.max(0.03, this.t - p.sAt), k = 0.5; p.run -= step; p.sAt = this.t;
+      p.vx += (Math.max(-14, Math.min(14, (x - p.x) / el)) - p.vx) * k; p.vz += (Math.max(-14, Math.min(14, (z - p.z) / el)) - p.vz) * k; // los bots fallan más contra quien se mueve
+      Object.assign(p, { x, y, z, yaw, pitch, w, fl: fl & 7 });
     } else if (m.t === 'f') {
-      if (!p.alive || !WEAPONS[m.w] || !Array.isArray(m.e) || m.e.length > 9 || !m.e.every(v => Array.isArray(v) && v.length === 3 && v.every(n => num(n, -500, 500) !== null))) return;
+      const w = gun(m.w);
+      if (!p.alive || this.phase !== 'play' || !w || !Array.isArray(m.e) || !m.e.length || m.e.length > w.pellets || !m.e.every(v => triple(v, 500))) return;
+      if (this.t < p.next[m.w] - 0.4) return; // cadencia, con margen para ráfagas de red
+      p.next[m.w] = Math.max(p.next[m.w], this.t) + w.delay * 0.94;
       p.inv = 0;
+      const e = m.e.map(v => ({ x: v[0], y: v[1], z: v[2] }));
+      if (w.rocket) { const l = Math.hypot(...m.e[0]); if (Math.abs(l - 1) > 0.02) return; p.air = p.air.filter(r => this.t - r.at < 6).slice(-3); p.air.push({ at: this.t, o: eyeOf(p), d: e[0] }); } else p.shot = { w: m.w, at: this.t, e, left: w.dmg * w.head * w.pellets + 1 };
       this.send(null, { t: 'f', id, w: m.w, e: m.e });
-    } else if (m.t === 'x') {
-      if (Array.isArray(m.p) && m.p.length === 3 && m.p.every(n => num(n, -500, 500) !== null)) this.send(null, { t: 'x', id, p: m.p });
+    } else if (m.t === 'x') { // estalla un cohete propio; el daño lo reparte el árbitro
+      if (!triple(m.p, 100)) return;
+      const at = { x: m.p[0], y: m.p[1], z: m.p[2] };
+      const i = p.air.findIndex(r => { const s = ROCKET_SPEED * (this.t - r.at + 0.35) + 2; return toSegment(at, r.o, { x: r.o.x + r.d.x * s, y: r.o.y + r.d.y * s, z: r.o.z + r.d.z * s }) < 1.2; });
+      if (i < 0) return; p.air.splice(i, 1);
+      this.send(null, { t: 'x', id, p: m.p }); if (this.phase === 'play') this.burst(at, p, 1);
     } else if (m.t === 'h') {
-      const w = WEAPONS[m.w], v = this.players.get(m.v), d = num(m.d, 0, 200);
-      if (!w || !v || !d || (!p.alive && !w.rocket)) return;
-      if (d > w.dmg * w.head * w.pellets + 1 || d > p.budget) return; // límite de daño por segundo
-      p.budget -= d;
-      this.damage(v, p, d, m.w, !!m.head, m.k);
-    }
+      const w = gun(m.w), v = this.players.get(m.v), s = p.shot, d = num(m.d, 0.01, 200);
+      if (!w || w.rocket || !v || v === p || !v.alive || !p.alive || !d || !s || s.w !== m.w || this.t - s.at > 0.5 || d > s.left || d > p.budget) return;
+      const o = eyeOf(p), c = { x: v.x, y: v.y + 0.9, z: v.z }, dist = Math.hypot(c.x - o.x, c.y - o.y, c.z - o.z);
+      if (d > w.dmg * w.head * w.pellets * falloff(w, dist - 4) + 1) return;
+      if (!s.e.some(e => toSegment(c, o, e) < 3.5 && this.sees(p, e))) return; // la bala tiene que haber pasado cerca
+      s.left -= d; p.budget -= d;
+      this.damage(v, p, d, m.w, !!m.head);
+    } else if (m.t === 'go' && this.phase === 'end' && !p.ready) { p.ready = true; this.votes(); }
+  }
+
+  burst(at, owner, k) { // onda expansiva
+    for (const p of [...this.players.values()]) { const d = p.alive ? splashDamage(this.world, at, p, p.fl & 1) : 0; if (d) this.damage(p, owner, d * (p === owner ? 1 : k), 3, false, knock(at, p, d)); }
   }
 
   damage(v, by, d, w, head, k) {
     if (!v.alive || this.phase !== 'play' || this.t < v.inv) return;
     if (v === by) d *= 0.4;
     v.hp -= d; v.hurt = this.t;
-    const kick = Array.isArray(k) && k.length === 3 && k.every(n => num(n, -30, 30) !== null) ? k : null;
+    const kick = triple(k, 30) ? k : null;
     if (v.ai) {
       if (kick) { v.vx += kick[0]; v.vy += kick[1]; v.vz += kick[2]; v.ground = false; }
       if (by !== v && !v.ai.target) v.ai.last = { x: by.x, y: by.y, z: by.z };
     }
-    this.send(null, { t: 'dmg', v: v.id, by: by.id, d: Math.round(d), head, k: kick });
+    this.send(null, { t: 'dmg', v: v.id, by: by.id, w, d: Math.max(1, Math.round(d)), head, k: kick });
     if (v.hp > 0) return;
-    v.alive = false; v.hp = 0; v.dead = this.t; v.d++;
+    v.alive = false; v.hp = 0; v.dead = this.t; v.d++; (this.used ||= []).push({ x: v.x, z: v.z, t: this.t, id: v.id });
     if (by !== v) { by.k++; by.streak++; if (by.alive) by.hp = Math.min(100, by.hp + 25); } else v.k = Math.max(0, v.k - 1);
     this.send(null, { t: 'kill', v: v.id, by: by.id, w, head, streak: by === v ? 0 : by.streak });
     this.send(null, { t: 'roster', roster: this.roster() });
+  }
+
+  begin(who = 0) { // who: a quién se le da la bienvenida con una ronda nueva
+    if (this.next !== undefined) { this.world = theWorld(this.next); this.next = undefined; this.items = this.world.pickups.map(p => ({ ...p, on: true, back: 0 })); for (const p of this.players.values()) { p.alive = false; p.shot = null; p.air = []; if (p.ai) Object.assign(p.ai, { path: [], repath: 0, target: null, last: null, stuck: 0 }); } }
+    this.phase = 'play'; this.left = ROUND; this.rockets = [];
+    for (const p of this.players.values()) p.k = p.d = 0;
+    for (const i of this.items) i.on = true;
+    this.send(null, { t: 'phase', phase: 'play', left: ROUND, map: this.world.id, who, roster: this.roster(), items: this.items.map(() => 1) });
+    for (const p of this.players.values()) this.spawn(p);
   }
 
   tick(dt) {
@@ -116,18 +188,16 @@ export class Match {
     if (this.left <= 0) {
       if (this.phase === 'play') {
         this.phase = 'end'; this.left = PAUSE; this.rockets = [];
-        this.send(null, { t: 'phase', phase: 'end', left: PAUSE, roster: this.roster() });
+        for (const p of this.players.values()) p.ready = false;
+        this.next = this.rotate ? (this.world.id + 1) % MAPS.length : undefined; const map = this.next ?? this.world.id; theWorld(map); // se prepara durante la pausa
+        this.send(null, { t: 'phase', phase: 'end', left: PAUSE, map, roster: this.roster() });
       } else {
-        this.phase = 'play'; this.left = ROUND;
-        for (const p of this.players.values()) { p.k = p.d = 0; }
-        for (const i of this.items) i.on = true;
-        this.send(null, { t: 'phase', phase: 'play', left: ROUND, roster: this.roster(), items: this.items.map(() => 1) });
-        for (const p of this.players.values()) this.spawn(p);
+        this.begin();
       }
     }
     if (this.phase === 'play') {
       for (const p of [...this.players.values()]) {
-        p.budget = Math.min(240, p.budget + 330 * dt);
+        p.budget = Math.min(240, p.budget + 330 * dt); p.run = Math.min(30, p.run + 20 * dt); if (!p.bot && this.t - p.sAt > 0.3) p.vx = p.vz = 0;
         if (!p.alive) { if (this.t - p.dead > RESPAWN) this.spawn(p); continue; }
         if (p.hp < 100 && this.t - p.hurt > 5) p.hp = Math.min(100, p.hp + 16 * dt);
         if (p.ai) this.think(p, dt);
@@ -156,10 +226,7 @@ export class Match {
       if (!boom) return (r.life -= dt) > 0;
       const at = { x: r.x - r.d.x * 0.1, y: r.y - r.d.y * 0.1, z: r.z - r.d.z * 0.1 };
       this.send(null, { t: 'x', id: r.id, p: [r2(at.x), r2(at.y), r2(at.z)] });
-      if (owner) for (const p of [...this.players.values()]) {
-        const d = p.alive ? splashDamage(this.world, at, p, p.fl & 1) : 0;
-        if (d) this.damage(p, owner, d * (p === owner ? 1 : 0.8), 3, false, knock(at, p, d));
-      }
+      if (owner) this.burst(at, owner, this.level.dmg + 0.2);
       return false;
     });
   }
@@ -208,8 +275,8 @@ export class Match {
       let sx = (dx / dist) * fwd - (dz / dist) * a.strafe * 0.75, sz = (dz / dist) * fwd + (dx / dist) * a.strafe * 0.75;
       // No tirarse de una terraza ni pegarse a un muro al esquivar
       const next = W.nearest({ x: p.x + sx * 1.3, y: p.y, z: p.z + sz * 1.3 });
-      if (next && Math.abs(next.y - p.y) < 0.8 && Math.hypot(next.x - p.x - sx * 1.3, next.z - p.z - sz * 1.3) < 0.9) { wx = sx; wz = sz; } else { a.strafe *= -1; if (!fwd) { wx = wz = 0; } }
-      const err = (1 - a.skill) * (0.045 + 0.03 * Math.hypot(foe.vx || 0, foe.vz || 0) / 8);
+      if (a.fixed > 0) { /* llevaba rato clavado: sigue su ruta sin dejar de apuntar */ } else if (next && Math.abs(next.y - p.y) < 0.8 && Math.hypot(next.x - p.x - sx * 1.3, next.z - p.z - sz * 1.3) < 0.9) { wx = sx; wz = sz; } else { a.strafe *= -1; if (!fwd) { wx = wz = 0; } }
+      const err = (1.05 - a.skill) * (0.04 + 0.055 * Math.hypot(foe.vx || 0, foe.vz || 0) / 8);
       const lead = w.rocket ? 0 : -0.35;
       yaw = Math.atan2(-dx, -dz) + a.ex * err;
       pitch = Math.atan2(foe.y + (w.rocket ? 0.3 : heightOf(foe.fl & 1) + lead - 0.2) - eye.y, dist) + a.ey * err * 0.7;
@@ -219,15 +286,18 @@ export class Match {
     p.yaw += Math.max(-turn, Math.min(turn, dy)); p.pitch += Math.max(-turn, Math.min(turn, pitch - p.pitch));
 
     // Disparo
-    if (foe && foe.alive && a.cool <= 0 && Math.abs(dy) < 0.13 && this.t - a.seen > 0.65 - a.skill * 0.4) this.botFire(p, a, w, eye);
+    if (foe && foe.alive && a.cool <= 0 && Math.abs(dy) < 0.13 && this.t - a.seen > this.level.react - a.skill * 0.4) this.botFire(p, a, w, eye);
 
     // Atasco
+    a.fixed = Math.max(0, (a.fixed || 0) - dt);
     if ((a.stuck += dt) > 0.7) {
+      a.idle = Math.hypot(p.x - a.lx, p.z - a.lz) < 0.35 ? (a.idle || 0) + 1 : 0; if (a.idle > 3) { a.idle = 0; a.fixed = 2.5; a.last = null; a.path = W.path(p, W.goals[Math.floor(this.rnd() * W.goals.length)]).slice(1); a.repath = 3; jump = true; }
       if ((wx || wz) && Math.hypot(p.x - a.lx, p.z - a.lz) < 0.35) { jump = true; a.repath = 0; a.last = null; }
       a.stuck = 0; a.lx = p.x; a.lz = p.z;
     }
     const slow = foe ? 0.72 : 0.86;
-    W.move(p, { x: wx * slow, z: wz * slow }, jump, false, dt);
+    if (a.slide > 0) a.slide -= dt; else if (!foe && a.path.length > 9 && this.rnd() < 0.35 * dt) a.slide = 0.7;
+    W.move(p, { x: wx * slow, z: wz * slow }, jump, a.slide > 0 && !foe, dt);
     p.fl = (p.sliding ? 1 : 0) | (p.ground ? 2 : 0) | (foe ? 4 : 0);
   }
 
@@ -235,6 +305,7 @@ export class Match {
     a.cool = w.delay * (w.auto ? 1.25 : 1.5);
     if (--a.ammo <= 0 || (w.auto && this.rnd() < 0.1)) { a.cool += a.ammo <= 0 ? w.reload : 0.35; if (a.ammo <= 0) a.ammo = w.mag; }
     a.ammo = Math.min(a.ammo, w.mag);
+    p.inv = 0; // quien dispara pierde el escudo, también los bots
     const aim = dirOf(p.yaw, p.pitch), ends = [], hits = new Map();
     if (w.rocket) {
       a.cool = 2.6;
@@ -243,11 +314,11 @@ export class Match {
       return;
     }
     for (let i = 0; i < w.pellets; i++) {
-      const d = spreadDir(aim, w.pellets > 1 ? w.spread : 0.012, this.rnd);
+      const d = w.pellets > 1 ? pelletDir(aim, w.spread, i, this.rnd) : spreadDir(aim, 0.012, this.rnd);
       const wall = this.world.raycast(eye, d, 120); let t = wall ? wall.t : 120, who = null, head = false;
       for (const q of this.players.values()) if (q !== p && q.alive) { const h = rayPlayer(eye, d, q, q.fl & 1, t); if (h) { t = h.t; who = q; head = h.head; } }
       ends.push([r2(eye.x + d.x * t), r2(eye.y + d.y * t), r2(eye.z + d.z * t)]);
-      if (who) { const h = hits.get(who) || { d: 0, head: false }; h.d += w.dmg * (head ? w.head : 1) * falloff(w, t) * 0.6; h.head ||= head; hits.set(who, h); }
+      if (who) { const h = hits.get(who) || { d: 0, head: false }; h.d += w.dmg * (head ? w.head : 1) * falloff(w, t) * this.level.dmg; h.head ||= head; hits.set(who, h); }
     }
     this.send(null, { t: 'f', id: p.id, w: p.w, e: ends });
     for (const [q, h] of hits) this.damage(q, p, Math.min(72, h.d), p.w, h.head); // un bot nunca mata de un solo tiro
