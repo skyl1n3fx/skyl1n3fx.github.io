@@ -29,7 +29,8 @@ h1{font-size:clamp(54px,12.4vh,92px);line-height:.88;margin:0 0 4px;color:var(--
 
 #lvl{display:flex;align-items:center;gap:12px;font-weight:700}#bots{flex:1;display:flex;background:var(--deep);border-radius:3px;padding:3px}
 #bots button{flex:1 1 auto;min-height:38px;padding:0 5px;font-size:16px;background:none;white-space:nowrap}#bots button:hover{background:#7a2114}#bots button[aria-checked=true]{background:var(--bone);color:var(--ink)}
-#mapl{display:flex;align-items:center;gap:12px;font-weight:700}#map,#foes{flex:1 1 0;min-width:0;text-overflow:ellipsis;min-height:42px;padding:0 10px;font:inherit;border:0;border-radius:3px;background:var(--bone);color:var(--ink)}#map{flex-grow:1.5}#link{position:absolute;top:calc(52px + var(--st));left:0;right:0;margin:0;text-align:center;font-size:15px;font-weight:700;color:var(--bone);text-shadow:0 1px 3px #000a}#link.slow{color:#ffd23f}.busy #mapl{pointer-events:none;opacity:.55}
+#mapl{display:flex;align-items:center;gap:12px;font-weight:700}#map,#foes{flex:1 1 0;min-width:0;text-overflow:ellipsis;min-height:42px;padding:0 10px;font:inherit;border:0;border-radius:3px;background:var(--bone);color:var(--ink)}#map{flex-grow:1.5}#model{display:flex;align-items:center;gap:12px;font-weight:700}#mode{flex:1;min-width:0;min-height:42px;padding:0 10px;font:inherit;border:0;border-radius:3px;background:var(--bone);color:var(--ink)}#map:disabled{opacity:.75}
+#link{position:absolute;top:calc(52px + var(--st));left:0;right:0;margin:0;text-align:center;font-size:15px;font-weight:700;color:var(--bone);text-shadow:0 1px 3px #000a}#link.slow{color:#ffd23f}.busy #mapl,.busy #model{pointer-events:none;opacity:.55}
 #cancel{display:none}.busy #cancel{display:block}.busy #quick{display:none}.busy .door .row,.busy #lvl,.busy #name{pointer-events:none;opacity:.55}
 
 /* En juego */
@@ -144,6 +145,36 @@ dl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:3px 12px;margin:2px 
 @media(max-width:700px) and (orientation:portrait){.touch #feed{max-width:calc(100vw - 154px)}.touch #feed em{display:none}.touch #coach{right:138px}#stick{left:calc(12px + var(--sl))}}
 @media(max-height:560px){.touch #slots{grid-auto-flow:row;grid-template-columns:repeat(4,54px);gap:5px}.touch #slots li,.touch #slots li:nth-child(n){min-height:42px}}
 body:not(.touch) #slots{gap:2px}body:not(.touch) #slots li{padding:1px 8px 1px 12px;background:rgba(16,30,36,.72);border-radius:3px;opacity:1}body:not(.touch) #slots:not(.show) li:not(.on){display:none}
+/* Equipos, objetivos y vehículos */
+.nonades #nade,.nonades #tnade,.riding #tnade{display:none!important}
+.teams #rank{color:#ff7a50}.teams #lead{color:#6cb6ff}.teams #rank,.teams #lead{font-size:26px;line-height:1.1;padding:0 6px}.teams .us{border-bottom:3px solid currentColor}
+#boardm,#tsc{margin:0 0 6px;font-weight:700}#boardm:empty,body:not(.teams) #tsc{display:none}.teams #tsc{font-size:22px}.teams td:first-child::before{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}.teams tr[data-t="1"] td:first-child::before{clip-path:none;border-radius:50%}
+#feed .tm{border-left:5px solid var(--c);padding-left:6px}
+#goals>div{position:absolute;left:0;top:0;width:0;height:0;display:grid;place-items:center;will-change:transform}#goals b,#goals span{position:absolute;white-space:nowrap}
+#goals b{bottom:0;min-width:30px;text-align:center;padding:2px 9px 3px;border-radius:3px;color:var(--ink);text-shadow:none;font-size:16px;line-height:1.35;background:var(--c);box-shadow:0 2px 0 #14262d99}#goals b::after{content:"";position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--c)}#goals .out b::after{display:none}#goals .out{opacity:.85}#goals .round b{border-radius:50px}
+#goals span{top:7px;font-size:14px;font-weight:700}
+#use{position:absolute;left:50%;bottom:26%;transform:translateX(-50%);margin:0;font-weight:700;font-size:18px;white-space:nowrap}
+#car{display:none;position:absolute;right:calc(24px + var(--sr));bottom:calc(20px + var(--sb));width:210px;text-align:right}.riding #car{display:block}#carv{font:400 30px/1.1 "Saira Stencil One",Impact,sans-serif}#car .bar{margin-top:6px}#carb.low,#heat.low{background:#ff5136}#heat{background:var(--mustard)}#heatw{visibility:hidden}.gunner #heatw{visibility:visible}
+.riding #arms,.riding:not(.gunner) #cross,.over #goals,.fin #goals,.click #goals,.over #use,.fin #use,.over #car{display:none}
+#tuse,#tseat{display:none!important}.canuse #tuse,.riding #tseat{display:grid!important}#tuse{left:calc(160px + var(--sl));bottom:calc(150px + var(--sb));width:62px;height:62px;background:rgba(242,182,50,.85)!important}#touch #tuse svg{stroke:var(--ink)}#tseat{left:calc(166px + var(--sl));bottom:calc(84px + var(--sb));width:52px;height:52px}
+.riding #tslide,.riding #treload,.riding:not(.gunner) #tfire,.riding:not(.gunner) #tads,.gunner #tjump{display:none!important}
+.touch #car{bottom:calc(14px + var(--sb));width:150px}.touch #carv{font-size:20px}
+@media(max-width:700px) and (orientation:portrait){.teams #rank,.teams #lead{font-size:21px}#goals b{font-size:14px}#tuse{left:calc(28px + var(--sl));bottom:calc(222px + var(--sb))}#tseat{left:calc(100px + var(--sl));bottom:calc(226px + var(--sb))}.riding:not(.gunner) #tjump{right:calc(40px + var(--sr));bottom:calc(100px + var(--sb));width:78px;height:78px}}
+@media(max-height:560px){#mode{min-height:34px}.teams #tsc{font-size:17px;margin:0}#boardm{display:none}.riding:not(.gunner) #tjump{right:calc(44px + var(--sr));bottom:calc(92px + var(--sb));width:78px;height:78px}}
+.riding #tjump svg{display:none}.riding #tjump::after{content:"Freno";font-size:16px}
+#note small{max-width:620px;margin-inline:auto;padding:0 16px}
+.touch.teams:not(.fin) #lead{display:block}
+@media(max-height:900px){.fin tbody tr:nth-child(n+7):not(.me){display:none}}
+@media(max-height:640px){#board td{padding:2px 0}#board:has(tr:nth-child(9)){padding-block:12px}}
+@media(max-height:640px) and (min-height:561px){.fin #board{padding-block:12px}.fin #board h2{font-size:26px;margin:0}}
+@media(max-height:560px){.scores:not(.fin) #board td{padding:0;font-size:15px;line-height:1.35}.scores:not(.fin) #board thead{display:none}}
+/* Avisos: ni las bajas tapan el marcador ni la lista de armas del móvil tapa los carteles */
+@media(min-width:701px) and (max-width:1250px){body:not(.touch) #feed{top:calc(60px + var(--st))}}
+@media(max-width:700px) and (orientation:portrait){.touch #note{right:138px;top:calc(180px + var(--st));font-size:23px}.touch #note small{font-size:16px;padding:0 0 0 12px}}
+@media(max-width:700px) and (orientation:portrait){.touch.riding #life{width:168px}}
+@media(max-height:380px){#tnade{right:calc(197px + var(--sr));bottom:calc(152px + var(--sb))}}
+@media(max-width:1250px){.fin #top,.fin #feed{visibility:hidden!important}}
+@media(max-height:640px){.fin tbody tr:nth-child(n+5):not(.me){display:none}}
 /* Eventos de mapa: aviso bajo el reloj, palanca y deslumbramiento del faro */
 #evbar{position:absolute;top:calc(78px + var(--st));left:50%;transform:translateX(-50%);min-width:230px;padding:5px 16px 9px;background:rgba(20,38,45,.78);border-radius:3px;text-align:center;font-weight:700;line-height:1.2;opacity:0;transition:opacity .2s}#evbar.on{opacity:1}
 #evbar b{display:block;font:400 21px/1.15 "Saira Stencil One",Impact,sans-serif;color:var(--mustard);white-space:nowrap}#evbar span{display:block;font-size:15px}#evbar i{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--mustard);transform-origin:left;border-radius:0 0 3px 3px}#evbar.hot{background:var(--red)}#evbar.hot b{color:var(--bone)}#evbar.hot i{background:var(--bone)}

@@ -49,8 +49,9 @@ export function label(text, color) {
 const skins = [0xe0a57e, 0x9c6644, 0xc98c62, 0xf0c3a0, 0x74492f];
 export class Actor {
   constructor(p, scene) {
-    this.scene = scene; this.root = new T.Group(); this.body = new T.Group(); this.root.add(this.body);
-    const tint = new T.Color(TINTS[p.c % TINTS.length]), coat = M(tint, 0.75), deep = M(tint.clone().multiplyScalar(0.55), 0.8), skin = M(skins[p.id % skins.length], 0.7), pants = M(0x2f3b45, 0.85), boot = M(0x1d1a18, 0.7), bone = M(0xf4ead2, 0.8);
+    this.id = p.id; this.scene = scene; this.root = new T.Group(); this.body = new T.Group(); this.root.add(this.body);
+    const color = p.tint || TINTS[p.c % TINTS.length]; this.tint = color; // tint: color del equipo
+    const tint = new T.Color(color), coat = M(tint, 0.75), deep = M(tint.clone().multiplyScalar(0.55), 0.8), skin = M(skins[p.id % skins.length], 0.7), pants = M(0x2f3b45, 0.85), boot = M(0x1d1a18, 0.7), bone = M(0xf4ead2, 0.8);
     this.coat = coat; const b = this.body;
     this.legs = [-1, 1].map(s => { const l = new T.Group(); l.position.set(s * 0.13, 0.78, 0); l.rotation.order = 'YXZ'; box(l, 0.19, 0.46, 0.22, 0, -0.22, 0, pants); box(l, 0.17, 0.24, 0.19, 0, -0.5, 0, pants); box(l, 0.2, 0.17, 0.33, 0, -0.69, -0.05, boot); b.add(l); return l; });
     this.top = new T.Group(); this.top.position.y = 0.78; b.add(this.top); const t = this.top;
@@ -68,7 +69,7 @@ export class Actor {
     arm(0.3, 0.14, -0.36); arm(-0.3, 0.1, -0.62);
     this.guns = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const g = buildGun(i); g.position.set(0.14, -0.06, -0.36); g.visible = false; this.arms.add(g); return g; });
     this.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    this.tag = label(p.name, TINTS[p.c % TINTS.length]); this.tag.position.y = 2.25; this.root.add(this.tag);
+    this.tag = label((p.mark ? p.mark + ' ' : '') + p.name, color); this.tag.position.y = 2.25; this.root.add(this.tag);
     this.shield = new T.Mesh(new T.SphereGeometry(1.15, 18, 12), new T.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: 0.18, depthWrite: false })); this.shield.position.y = 0.95; this.root.add(this.shield);
     this.buf = []; this.phase = 0; this.pos = new T.Vector3(); this.fl = 0; this.w = 0; this.alive = false; this.flash = 0; this.fall = 0; this.root.visible = false; this.life = -1; this.rec = 0; this.cheer = false; this.hip = 0; this.kick = 0;
     scene.add(this.root);

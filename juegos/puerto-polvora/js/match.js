@@ -1,6 +1,9 @@
 // Árbitro de la partida. Corre en el navegador del anfitrión: vida, bajas, reapariciones, objetos y bots.
 import { theWorld } from './world.js';
 import { MAPS } from './maps.js';
+import { MODES, CONVOY, armsOf, nextMode } from './modes.js';
+import * as rules from './rules.js';
+import { rayCar } from './vehicles.js';
 import { Director } from './events.js';
 import { WEAPONS, ROCKET_SPEED, MAX_ROCKETS, dirOf, spreadDir, pelletDir, rayPlayer, splashDamage, falloff, heightOf, toSegment, } from './weapons.js';
 import { Arsenal, BOT_GUNS, WANT, NADES } from './arsenal.js';
@@ -17,21 +20,25 @@ export const cleanName = n => (String(n ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, 
 
 export class Match {
   // send(id, msg): id null = a todos
-  constructor({ send = () => {}, size = 6, world = null, map = 0, rotate = true, rnd = Math.random, level = 1, room = false, events = false } = {}) {
+  constructor({ send = () => {}, size = 6, world = null, map = 0, rotate = true, rnd = Math.random, level = 1, room = false, mode = 0, cycle = false, events = false } = {}) {
     this.send = send; this.size = size; this.rnd = rnd; this.level = LEVELS[level] || LEVELS[1]; this.room = room;
-    this.rotate = rotate && !world; this.world = world || theWorld(map); if (!this.world.nodes) this.world.buildNav();
+    this.md = MODES[mode] ? mode : 0; this.mode = MODES[this.md]; this.cycle = cycle; this.set = !!world; this.lastMap = map < MAPS.length ? map : 0; // cycle: otro modo en cada ronda
+    this.rotate = rotate && !world; this.world = world || theWorld(this.mode.map ?? this.lastMap); if (!this.world.nodes) this.world.buildNav();
     this.players = new Map(); this.nextId = 1; this.t = 0; this.snapAt = 0;
     this.phase = 'play'; this.left = ROUND; this.rockets = []; this.ars = new Arsenal(this);
-    this.items = this.world.pickups.map(p => ({ ...p, on: true, back: 0 }));
-    this.ev = new Director(this, events); this.fill();
+    this.stock(); this.ev = new Director(this, events);
+    rules.newRound(this); this.fill(); this.opening = false;
   }
+
+  // Las cajas verdes solo salen si el modo da granadas o gasta cohetes
+  stock() { this.items = this.world.pickups.map(p => { const on = p.type === 'hp' || !!this.mode.nades; return { ...p, on, back: on ? 0 : Infinity }; }); }
 
   humans() { return [...this.players.values()].filter(p => !p.bot).length; }
 
   add(name, bot = false) {
     const used = new Set([...this.players.values()].map(p => p.c));
     let c = 0; while (used.has(c)) c++;
-    const p = { id: this.nextId++, name: cleanName(name), bot, c, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, slideLock: 0, yaw: 0, pitch: 0, w: 0, fl: 0, hp: 100, alive: false, k: 0, d: 0, streak: 0, inv: 0, dead: 0, hurt: -99, budget: 200, life: 0, run: 30, sAt: 0, next: WEAPONS.map(() => 0), shot: null, air: [], ready: false, fixAt: -9 };
+    const p = { id: this.nextId++, name: cleanName(name), bot, c, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, slideLock: 0, yaw: 0, pitch: 0, w: 0, fl: 0, hp: 100, alive: false, k: 0, d: 0, tm: rules.sideFor(this, bot), ride: null, streak: 0, inv: 0, dead: 0, hurt: -99, budget: 200, life: 0, run: 30, sAt: 0, next: WEAPONS.map(() => 0), shot: null, air: [], ready: false, fixAt: -9 };
     if (bot) p.ai = { skill: this.level.skill[0] + this.rnd() * (this.level.skill[1] - this.level.skill[0]), slide: 0, path: [], repath: 0, see: 0, target: null, seen: 0, cool: 0, ammo: 30, strafe: 1, swap: 0, ex: 0, ey: 0, stuck: 0, lx: 0, lz: 0, last: null };
     this.players.set(p.id, p);
     this.spawn(p);
@@ -40,10 +47,10 @@ export class Match {
 
   join(name) {
     if (this.humans() >= MAX_HUMANS) return null;
-    const bot = [...this.players.values()].filter(p => p.bot).sort((a, b) => a.k - b.k)[0];
+    const side = rules.sideFor(this, false), bot = [...this.players.values()].filter(p => p.bot).sort((a, b) => (b.tm === side) - (a.tm === side) || a.k - b.k)[0];
     if (bot && this.players.size >= this.size) this.players.delete(bot.id);
-    const p = this.add(name);
-    this.send(p.id, { t: 'hi', id: p.id, map: this.world.id, phase: this.phase, left: r2(this.left), items: this.items.map(i => i.on ? 1 : 0), roster: this.roster() });
+    const p = this.add(name); rules.balance(this);
+    this.send(p.id, { t: 'hi', id: p.id, map: this.world.id, md: this.md, sc: this.sc, phase: this.phase, left: r2(this.left), items: this.items.map(i => i.on ? 1 : 0), roster: this.roster() });
     this.send(p.id, this.spawnMsg(p)); this.ev.tell(p.id);
     // En una sala privada se practica con bots mientras se espera; al llegar el primer invitado se empieza de cero
     if (this.room && this.humans() === 2 && this.phase === 'play' && this.left < ROUND - 12) this.begin(p.id); else this.send(null, { t: 'roster', roster: this.roster() });
@@ -51,7 +58,7 @@ export class Match {
     return p.id;
   }
 
-  leave(id) { if (this.players.delete(id)) { this.rockets = this.rockets.filter(r => r.id !== id); this.ars.drop(id); this.fill(); this.send(null, { t: 'roster', roster: this.roster() }); this.votes(); } }
+  leave(id) { if (this.players.delete(id)) { this.rockets = this.rockets.filter(r => r.id !== id); this.ars.drop(id); this.fill(); rules.balance(this); this.send(null, { t: 'roster', roster: this.roster() }); this.votes(); } }
 
   // Revancha: si todas las personas la piden, no se espera al reloj
   votes() {
@@ -61,27 +68,31 @@ export class Match {
     if (n && n === h.length) this.left = Math.min(this.left, 0.8);
   }
 
-  fill() {
-    while (this.players.size < this.size) {
+  fill() { // en equipos, si se fue mucha gente de un lado, los bots lo completan
+    const uneven = () => { let d = 0; for (const p of this.players.values()) d += p.tm < 0 ? 0 : p.tm ? 1 : -1; return Math.abs(d) > 1 && ![...this.players.values()].some(p => p.bot && p.tm === (d > 0 ? 1 : 0)); };
+    while (this.players.size < this.size || (this.players.size < MAX_HUMANS && uneven())) {
       const used = new Set([...this.players.values()].map(p => p.name));
       const free = BOT_NAMES.filter(n => !used.has(n));
       this.add(free[Math.floor(this.rnd() * free.length)] || 'Bot', true);
     }
   }
 
-  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, bot: p.bot, c: p.c, k: p.k, d: p.d })); }
+  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, bot: p.bot, c: p.c, k: p.k, d: p.d, tm: p.tm })); }
 
   spawnMsg(p) { return { t: 'spawn', id: p.id, x: p.x, y: p.y, z: p.z, yaw: r3(p.yaw), life: p.life }; }
 
   // Reaparición: a distancia media de los rivales, sin nadie mirando, y ni donde uno acaba de caer ni donde apareció el anterior
   spawn(p) {
-    const W = this.world, spots = [...W.spawns], now = this.t;
+    const W = this.world, own = W.spawns.filter(s => s.tm === p.tm), spots = own.length && p.tm >= 0 ? own : [...W.spawns], now = this.t, base = spots === own; // en mapas con bases se sale siempre de la propia
     this.used = (this.used || []).filter(u => now - u.t < 9);
-    for (let i = 0; i < 40 && spots.length < W.spawns.length + 12; i++) { const n = W.goals[Math.floor(this.rnd() * W.goals.length)]; if (n.to.length >= 8 && !(W.water && n.y < 0.3) && !W.overlap(n.x, n.y + 0.02, n.z, 0.42, 1.8)) spots.push(n); }
+    for (let i = 0; i < 40 && !base && spots.length < W.spawns.length + 12; i++) { const n = W.goals[Math.floor(this.rnd() * W.goals.length)]; if (n.to.length >= 8 && !(W.water && n.y < 0.3) && !W.overlap(n.x, n.y + 0.02, n.z, 0.42, 1.8)) spots.push(n); }
     let best = null, bs = -1e9;
     for (const s of spots) {
-      let near = 60; for (const q of this.players.values()) if (q !== p && q.alive) near = Math.min(near, Math.hypot(q.x - s.x, (q.y - s.y) * 2, q.z - s.z));
+      let near = 60; for (const q of this.players.values()) if (q !== p && q.alive && !rules.ally(p, q)) near = Math.min(near, Math.hypot(q.x - s.x, (q.y - s.y) * 2, q.z - s.z));
       let score = Math.min(near, 26) * 1.6 - Math.max(0, near - 34) * 0.4 + this.rnd() * 7;
+      if (p.tm >= 0) { // en equipos: al empezar, cada uno en su lado; después, cerca de los compañeros pero no encima
+        if (this.opening) score += (p.tm ? 1 : -1) * s.x * 1.3; let mate = 40; for (const q of this.players.values()) if (q.alive && rules.ally(p, q)) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < 2.5) score -= 40; mate = Math.min(mate, d); } score -= Math.max(0, mate - 9) * 0.7;
+      }
       for (const u of this.used) if (Math.hypot(u.x - s.x, u.z - s.z) < 7) score -= 12;
       if (p.life && Math.hypot(p.sx - s.x, p.sz - s.z) < 7) score -= 24;
       score -= this.ev.risk(s);
@@ -92,15 +103,15 @@ export class Match {
     // Se aparece mirando hacia donde hay más espacio, con preferencia por el centro
     const e = { x: best.x, y: best.y + 1.5, z: best.z }, home = Math.atan2(best.x, best.z); let face = home, fs = -1;
     for (let i = 0; i < 12; i++) { const a = home + i * Math.PI / 6, h = W.raycast(e, dirOf(a, 0), 24), v = (h ? h.t : 24) + Math.cos(a - home) * 7; if (v > fs) { fs = v; face = a; } }
-    Object.assign(p, { x: best.x, y: best.y, z: best.z, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, hp: 100, alive: true, inv: this.t + (p.bot || p.life ? SHIELD : 5), /* quien acaba de llegar tiene un respiro */ run: 30, shot: null, air: [], yaw: Math.atan2(Math.sin(face), Math.cos(face)), pitch: 0, streak: 0, fl: 0 });
+    Object.assign(p, { x: best.x, y: best.y, z: best.z, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, hp: 100, alive: true, inv: this.t + (p.bot || p.life ? SHIELD : 5), /* quien acaba de llegar tiene un respiro */ run: 30, shot: null, air: [], yaw: Math.atan2(Math.sin(face), Math.cos(face)), pitch: 0, streak: 0, fl: 0, ride: null, grav: this.mode.grav });
     this.ars.spawn(p); p.life++; // descarta mensajes de posición de la vida anterior
-    if (p.ai) { Object.assign(p.ai, { path: [], repath: 0, target: null, ammo: 30, last: null }); p.w = BOT_GUNS[Math.floor(this.rnd() * BOT_GUNS.length)]; p.ai.knife = !!WEAPONS[p.w].melee; p.ai.hunt = null; }
+    if (p.ai) { Object.assign(p.ai, { path: [], repath: 0, target: null, ammo: 30, last: null }); Object.assign(p.ai, { car: null, zone: null, drive: null }); p.w = BOT_GUNS[Math.floor(this.rnd() * BOT_GUNS.length)]; p.ai.hunt = null; rules.arm(this, p); }
     this.send(null, this.spawnMsg(p));
   }
 
   seen(s, me) { // ¿alguien vería a quien aparezca aquí?
     const e = { x: s.x, y: s.y + 1.4, z: s.z };
-    for (const q of this.players.values()) if (q !== me && q.alive && Math.hypot(q.x - s.x, q.z - s.z) < 40 && this.world.clear(eyeOf(q), e)) return true;
+    for (const q of this.players.values()) if (q !== me && q.alive && !rules.ally(q, me) && Math.hypot(q.x - s.x, q.z - s.z) < 40 && this.world.clear(eyeOf(q), e)) return true;
     return false;
   }
 
@@ -123,7 +134,9 @@ export class Match {
     if (m.t === 's') {
       if (!p.alive || m.life !== p.life || !Array.isArray(m.s)) return;
       const [x, y, z, yaw, pitch, w, fl] = m.s;
-      if (num(x, -33, 33) === null || num(y, -1, 40) === null || num(z, -33, 33) === null || num(yaw, -1e4, 1e4) === null || num(pitch, -1.6, 1.6) === null || !gun(w) || !Number.isInteger(fl)) return;
+      const L = this.world.half + 1;
+      if (num(x, -L, L) === null || num(y, -1, 40) === null || num(z, -L, L) === null || num(yaw, -1e4, 1e4) === null || num(pitch, -1.6, 1.6) === null || !gun(w) || !Number.isInteger(fl)) return;
+      if (p.ride) { p.yaw = yaw; p.pitch = pitch; return; } // sentado manda el vehículo
       // Ni teletransportes, ni carreras imposibles, ni cuerpos dentro de un muro
       const step = Math.hypot(x - p.x, z - p.z) + Math.max(0, y - p.y) * 0.5;
       if (step > p.run || this.world.overlap(x, y + 0.06, z, 0.25, 0.9)) return this.fix(p);
@@ -132,7 +145,7 @@ export class Match {
       Object.assign(p, { x, y, z, yaw, pitch, w, fl: fl & 7 });
     } else if (m.t === 'f') {
       const w = gun(m.w);
-      if (!p.alive || this.phase !== 'play' || !w || !Array.isArray(m.e) || !m.e.length || m.e.length > w.pellets || !m.e.every(v => triple(v, 500))) return;
+      if (!p.alive || p.ride || this.phase !== 'play' || !w || !armsOf(this.mode, p.k).includes(m.w) || !Array.isArray(m.e) || !m.e.length || m.e.length > w.pellets || !m.e.every(v => triple(v, 500))) return;
       if (this.t < p.next[m.w] - 0.4) return; // cadencia, con margen para ráfagas de red
       if ((w.bolt && Math.abs(Math.hypot(...m.e[0]) - 1) > 0.02) || !this.ars.loaded(p, m.w)) return;
       p.next[m.w] = Math.max(p.next[m.w], this.t) + w.delay * 0.94;
@@ -149,7 +162,7 @@ export class Match {
     } else if (m.t === 'g') this.ars.toss(p, m.d); else if (m.t === 'a') this.ars.claim(p, m); // granada lanzada; arpón que dio
     else if (m.t === 'h') {
       const w = gun(m.w), v = this.players.get(m.v), s = p.shot, d = num(m.d, 0.01, 200);
-      if (!w || w.rocket || w.bolt || !v || v === p || !v.alive || !p.alive || !d || !s || s.w !== m.w || this.t - s.at > 0.5 || d > s.left || d > p.budget) return;
+      if (!w || w.rocket || w.bolt || !v || !rules.foes(p, v) || !v.alive || !p.alive || !d || !s || s.w !== m.w || this.t - s.at > 0.5 || d > s.left || d > p.budget) return;
       const o = eyeOf(p), c = { x: v.x, y: v.y + 0.9, z: v.z }, dist = Math.hypot(c.x - o.x, c.y - o.y, c.z - o.z);
       if (d > w.dmg * w.head * w.pellets * falloff(w, dist - 4) + 1) return;
       if (!s.e.some(e => toSegment(c, o, e) < 3.5 && this.sees(p, e))) return; // la bala tiene que haber pasado cerca
@@ -157,15 +170,19 @@ export class Match {
       const cut = w.melee ? this.ars.cut(p, v, d) : d; if (cut) this.damage(v, p, cut, m.w, !!m.head && !w.melee);
     } else if (m.t === 'lev') this.ev.use(p, m.i);
     else if (m.t === 'go' && this.phase === 'end' && !p.ready) { p.ready = true; this.votes(); }
+    else rules.rideMsg(this, p, m);
   }
 
+  hitCar(c, by, d) { rules.hurtCar(this, c, by, d); }
   burst(at, owner, k, w = 3, why) { // onda expansiva; why: el evento de mapa que la causó, si no fue un arma
-    for (const p of [...this.players.values()]) { const d = p.alive ? splashDamage(this.world, at, p, p.fl & 1) : 0; if (d) this.damage(p, owner || p, d * (p === owner ? 1 : k), w, false, knock(at, p, d), why); }
+    for (const p of [...this.players.values()]) { const d = p.alive && !p.ride ? splashDamage(this.world, at, p, p.fl & 1) : 0; if (d) this.damage(p, owner || p, d * (p === owner ? 1 : k), w, false, knock(at, p, d), why); }
+    if (!why) rules.burstCars(this, at, owner, w === 3 ? 1 : 0.7);
   }
 
   damage(v, by, d, w, head, k, why) {
-    if (!v.alive || this.phase !== 'play' || this.t < v.inv) return;
-    if (v === by && !why) d *= 0.4;
+    if (!v.alive || this.phase !== 'play' || this.t < v.inv || rules.ally(v, by)) return; // sin fuego amigo
+    if (why) { /* un evento hace siempre lo mismo */ } else if (v === by) d *= 0.4; else if (w < 20) d *= this.mode.boost || 1;
+    if (v.ride) { d *= 0.6; k = null; } // la cabina protege un poco
     v.hp -= d; v.hurt = this.t;
     const kick = triple(k, 30) ? k : null;
     if (v.ai) {
@@ -174,19 +191,23 @@ export class Match {
     }
     this.send(null, { t: 'dmg', v: v.id, by: by.id, w, d: Math.max(1, Math.round(d)), head, k: kick, c: why });
     if (v.hp > 0) return;
-    v.alive = false; v.hp = 0; v.dead = this.t; v.d++; (this.used ||= []).push({ x: v.x, z: v.z, t: this.t, id: v.id });
+    v.alive = false; v.hp = 0; rules.leaveCar(this, v); v.dead = this.t; v.d++; (this.used ||= []).push({ x: v.x, z: v.z, t: this.t, id: v.id });
     if (by !== v) { by.k++; by.streak++; if (by.alive) by.hp = Math.min(100, by.hp + 25); } else if (!why) v.k = Math.max(0, v.k - 1); // un accidente del mapa no resta
-    this.send(null, { t: 'kill', v: v.id, by: by.id, w, head, streak: by === v ? 0 : by.streak, c: why });
+    this.send(null, { t: 'kill', v: v.id, by: by.id, w, head, streak: by === v ? 0 : by.streak, c: why }); rules.scored(this, v, by);
     this.send(null, { t: 'roster', roster: this.roster() });
   }
 
   begin(who = 0) { // who: a quién se le da la bienvenida con una ronda nueva
-    if (this.next !== undefined) { this.world = theWorld(this.next); this.next = undefined; this.items = this.world.pickups.map(p => ({ ...p, on: true, back: 0 })); for (const p of this.players.values()) { p.alive = false; p.shot = null; p.air = []; if (p.ai) Object.assign(p.ai, { path: [], repath: 0, target: null, last: null, stuck: 0 }); } }
-    this.phase = 'play'; this.left = ROUND; this.rockets = []; this.ars.clear(); this.ev.reset(true);
+    if (this.nextMd !== undefined) { this.md = this.nextMd; this.mode = MODES[this.md]; this.nextMd = undefined; }
+    if (this.next !== undefined) { this.world = theWorld(this.next); this.next = undefined; for (const p of this.players.values()) { p.alive = false; p.shot = null; p.air = []; if (p.ai) Object.assign(p.ai, { path: [], repath: 0, target: null, last: null, stuck: 0 }); } }
+    this.phase = 'play'; this.left = ROUND; this.rockets = []; this.ars.clear();
     for (const p of this.players.values()) p.k = p.d = 0;
-    for (const i of this.items) i.on = true;
-    this.send(null, { t: 'phase', phase: 'play', left: ROUND, map: this.world.id, who, roster: this.roster(), items: this.items.map(() => 1) }); this.ev.tell(); // después de la fase: al cambiar de mapa quien juega olvida los eventos del anterior
-    for (const p of this.players.values()) this.spawn(p);
+    if (this.world.id < MAPS.length) this.lastMap = this.world.id; rules.newRound(this); rules.balance(this, true);
+    for (const p of [...this.players.values()].reverse()) if (p.bot && this.players.size > Math.max(this.size, 1)) this.players.delete(p.id); rules.balance(this, true); // sobran los bots de relleno
+    this.stock(); this.ev.reset(true);
+    this.send(null, { t: 'phase', phase: 'play', left: ROUND, map: this.world.id, md: this.md, sc: this.sc, who, roster: this.roster(), items: this.items.map(i => i.on ? 1 : 0) }); this.ev.tell(); // después de la fase: al cambiar de mapa quien juega olvida los eventos del anterior
+    for (const p of this.players.values()) p.alive = false; // la foto de la ronda anterior no cuenta al repartir sitios
+    for (const p of this.players.values()) this.spawn(p); this.opening = false;
   }
 
   tick(dt) {
@@ -195,8 +216,8 @@ export class Match {
       if (this.phase === 'play') {
         this.phase = 'end'; this.left = PAUSE; this.rockets = []; this.ev.reset();
         for (const p of this.players.values()) p.ready = false;
-        this.next = this.rotate ? (this.world.id + 1) % MAPS.length : undefined; const map = this.next ?? this.world.id; theWorld(map); // se prepara durante la pausa
-        this.send(null, { t: 'phase', phase: 'end', left: PAUSE, map, roster: this.roster() });
+        this.nextMd = this.cycle ? nextMode(this.md) : this.md; const N = MODES[this.nextMd], map = this.set ? this.world.id : N.map ?? (this.rotate && (this.md !== CONVOY || !this.cycle) ? (this.lastMap + 1) % MAPS.length : this.lastMap); this.next = map === this.world.id ? undefined : map; theWorld(map); // se prepara durante la pausa
+        this.send(null, { t: 'phase', phase: 'end', left: PAUSE, map, md: this.nextMd, sc: this.sc, roster: this.roster() });
       } else {
         this.begin();
       }
@@ -207,7 +228,7 @@ export class Match {
         p.budget = Math.min(240, p.budget + 330 * dt); p.run = Math.min(30, p.run + 20 * dt); if (!p.bot && this.t - p.sAt > 0.3) p.vx = p.vz = 0;
         if (!p.alive) { if (this.t - p.dead > RESPAWN) this.spawn(p); continue; }
         if (p.hp < 100 && this.t - p.hurt > 5) p.hp = Math.min(100, p.hp + 16 * dt);
-        if (p.ai) this.think(p, dt);
+        if (p.ai && !p.ride) this.think(p, dt);
         this.items.forEach((it, i) => {
           if (!it.on || Math.hypot(p.x - it.x, p.z - it.z) > 1.2 || Math.abs(p.y - it.y) > 1.3) return;
           if (it.type === 'hp') { if (p.hp >= 100) return; p.hp = Math.min(100, p.hp + 50); } else p.nades = NADES;
@@ -216,12 +237,12 @@ export class Match {
         });
       }
       this.items.forEach((it, i) => { if (!it.on && this.t > it.back) { it.on = true; this.send(null, { t: 'item', i, on: 1 }); } });
-      this.fly(dt);
+      this.fly(dt); rules.step(this, dt);
     }
     this.ars.tick(dt);
     if (this.t >= this.snapAt) {
       this.snapAt = Math.max(this.t, this.snapAt + 1 / 24);
-      this.send(null, { t: 'w', at: r3(this.t), left: r2(this.left), p: [...this.players.values()].filter(p => p.alive).map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), p.w, p.fl, Math.ceil(p.hp), p.life]) });
+      this.send(null, { t: 'w', at: r3(this.t), left: r2(this.left), p: [...this.players.values()].filter(p => p.alive).map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), p.w, p.fl, Math.ceil(p.hp), p.life]), ...rules.status(this) });
     }
   }
 
@@ -229,7 +250,8 @@ export class Match {
     this.rockets = this.rockets.filter(r => {
       const owner = this.players.get(r.id), hit = this.world.raycast(r, r.d, ROCKET_SPEED * dt);
       let t = hit ? hit.t : ROCKET_SPEED * dt, boom = !!hit;
-      for (const p of this.players.values()) if (p.alive && p.id !== r.id) { const h = rayPlayer(r, r.d, p, p.fl & 1, t); if (h) { t = h.t; boom = true; } }
+      for (const p of this.players.values()) if (p.alive && p.id !== r.id && !(owner && rules.ally(owner, p))) { const h = rayPlayer(r, r.d, p, p.fl & 1, t); if (h) { t = h.t; boom = true; } }
+      for (const c of this.cars) if (c.alive && c.tm !== owner?.tm) { const h = rayCar(r, r.d, c, t); if (h !== null) { t = h; boom = true; } }
       r.x += r.d.x * t; r.y += r.d.y * t; r.z += r.d.z * t;
       if (!boom) return (r.life -= dt) > 0;
       const at = { x: r.x - r.d.x * 0.1, y: r.y - r.d.y * 0.1, z: r.z - r.d.z * 0.1 };
@@ -246,7 +268,7 @@ export class Match {
     if ((a.see -= dt) <= 0) {
       a.see = 0.16; let best = null, bd = this.ev.sight;
       for (const q of this.players.values()) {
-        if (q === p || !q.alive || this.t < q.inv) continue;
+        if (!rules.foes(p, q) || !q.alive || this.t < q.inv) continue;
         const dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, q.y - p.y, dz);
         if (dist >= bd) continue;
         const front = (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / (dist || 1);
@@ -262,14 +284,15 @@ export class Match {
     // Ruta
     if ((a.repath -= dt) <= 0 || (!a.path.length && !foe)) {
       a.repath = 3 + this.rnd() * 3;
-      let goal = null;
-      if (p.hp < 55) goal = this.items.filter(i => i.on && i.type === 'hp').sort((m, n) => Math.hypot(m.x - p.x, m.z - p.z) - Math.hypot(n.x - p.x, n.z - p.z))[0];
+      let goal = rules.wish(this, p, a);
+      if (!goal && p.hp < 55) goal = this.items.filter(i => i.on && i.type === 'hp').sort((m, n) => Math.hypot(m.x - p.x, m.z - p.z) - Math.hypot(n.x - p.x, n.z - p.z))[0];
       if (!goal && a.last) { goal = a.last; a.last = null; }
-      if (!goal && this.rnd() < 0.6) { const l = [...this.players.values()].filter(q => q !== p && q.alive); goal = l[Math.floor(this.rnd() * l.length)]; }
+      if (!goal && this.rnd() < 0.6) { const l = [...this.players.values()].filter(q => rules.foes(p, q) && q.alive); goal = l[Math.floor(this.rnd() * l.length)]; }
       const near = goal && W.nearest(goal);
       if (!near || !W.reach.has(near.i)) goal = W.goals[Math.floor(this.rnd() * W.goals.length)];
       a.path = W.path(p, goal).slice(1);
     }
+    if (a.car && rules.walkOn(this, p, a)) return;
     while (a.path.length && Math.hypot(a.path[0].x - p.x, a.path[0].z - p.z) < 0.45) a.path.shift();
     if (a.path.length) {
       const n = a.path[0], l = Math.hypot(n.x - p.x, n.z - p.z) || 1;
@@ -277,13 +300,13 @@ export class Match {
       const far = a.path[Math.min(4, a.path.length - 1)]; yaw = Math.atan2(p.x - far.x, p.z - far.z);
     }
     if (foe && foe.alive) {
-      const dx = foe.x - p.x, dz = foe.z - p.z, dist = Math.hypot(dx, dz) || 1; w = this.ars.choose(p, dist); const want = WANT[p.w];
-      if ((a.swap -= dt) <= 0) { a.swap = 0.5 + this.rnd() * 1.1; a.strafe = this.rnd() < 0.5 ? -1 : 1; jump = this.rnd() < 0.18; }
+      const dx = foe.x - p.x, dz = foe.z - p.z, dist = Math.hypot(dx, dz) || 1; w = this.ars.choose(p, dist, foe); const want = WANT[p.w];
+      if ((a.swap -= dt) <= 0) { a.swap = 0.5 + this.rnd() * 1.1; a.strafe = this.rnd() < 0.5 ? -1 : 1; jump = this.rnd() < (this.mode.grav ? 0.5 : 0.18); }
       const fwd = dist > want * 1.25 ? 0.8 : dist < want * 0.6 ? -0.7 : 0;
       const side = a.strafe * (w.melee ? 0.3 : 0.75); let sx = (dx / dist) * fwd - (dz / dist) * side, sz = (dz / dist) * fwd + (dx / dist) * side;
       // No tirarse de una terraza ni pegarse a un muro al esquivar
       const next = W.nearest({ x: p.x + sx * 1.3, y: p.y, z: p.z + sz * 1.3 });
-      if (a.fixed > 0) { /* llevaba rato clavado: sigue su ruta sin dejar de apuntar */ } else if (next && Math.abs(next.y - p.y) < 0.8 && Math.hypot(next.x - p.x - sx * 1.3, next.z - p.z - sz * 1.3) < 0.9) { wx = sx; wz = sz; } else { a.strafe *= -1; if (!fwd) { wx = wz = 0; } }
+      if (a.fixed > 0 || (a.firm && dist > 9 && a.path.length)) { /* llevaba rato clavado: sigue su ruta sin dejar de apuntar */ } else if (next && Math.abs(next.y - p.y) < 0.8 && Math.hypot(next.x - p.x - sx * 1.3, next.z - p.z - sz * 1.3) < 0.9) { wx = sx; wz = sz; } else { a.strafe *= -1; if (!fwd) { wx = wz = 0; } }
       const err = (1.05 - a.skill) * (0.04 + 0.055 * Math.hypot(foe.vx || 0, foe.vz || 0) / 8) + this.ev.sway * 0.09;
       const lead = w.rocket ? 0 : -0.35;
       yaw = Math.atan2(-dx, -dz) + a.ex * err;
@@ -324,14 +347,15 @@ export class Match {
       this.send(null, { t: 'f', id: p.id, w: p.w, e: [[r3(aim.x), r3(aim.y), r3(aim.z)]] });
       return;
     }
+    const cars = new Map();
     for (let i = 0; i < w.pellets; i++) {
-      const d = w.pellets > 1 ? pelletDir(aim, w.spread, i, this.rnd) : spreadDir(aim, 0.012, this.rnd);
-      const wall = this.world.raycast(eye, d, 120); let t = wall ? wall.t : 120, who = null, head = false;
-      for (const q of this.players.values()) if (q !== p && q.alive) { const h = rayPlayer(eye, d, q, q.fl & 1, t); if (h) { t = h.t; who = q; head = h.head; } }
+      const d = w.pellets > 1 ? pelletDir(aim, w.spread, i, this.rnd) : spreadDir(aim, 0.012, this.rnd), { t, p: who, head, c } = rules.hitScan(this, p, eye, d, 120);
+      if (c) cars.set(c, (cars.get(c) || 0) + w.dmg * falloff(w, t) * 0.55 * (this.level.dmg + 0.25));
       ends.push([r2(eye.x + d.x * t), r2(eye.y + d.y * t), r2(eye.z + d.z * t)]);
       if (who) { const h = hits.get(who) || { d: 0, head: false }; h.d += w.dmg * (head ? w.head : 1) * falloff(w, t) * this.level.dmg; h.head ||= head; hits.set(who, h); }
     }
     this.send(null, { t: 'f', id: p.id, w: p.w, e: ends });
+    for (const [c, d] of cars) rules.hurtCar(this, c, p, d);
     for (const [q, h] of hits) this.damage(q, p, Math.min(72, h.d), p.w, h.head); // un bot nunca mata de un solo tiro
   }
 }

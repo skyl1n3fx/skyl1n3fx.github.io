@@ -64,7 +64,7 @@ export const KINDS = {
   lluvia: { name: 'Suministros', say: 'Vida y munición: corre a las bengalas', warn: 4, busy: 12, dur: 48, land: 11,
     step(D, ev, a, b) {
       if (b < 11) return; const l = supplies(D.world, ev.n);
-      l.forEach((s, i) => { if (!(ev.g >> i & 1)) for (const p of D.m.players.values()) if (p.alive && !(ev.g >> i & 1) && Math.hypot(p.x - s.x, p.z - s.z) < 1.4 && Math.abs(p.y - s.y) < 1.5) { ev.g |= 1 << i; p.hp = Math.min(100, p.hp + 60); p.nades = NADES; p.mags = {}; if (p.ai) p.ai.ammo = 30; D.tell(null, p.id); } });
+      l.forEach((s, i) => { if (!(ev.g >> i & 1)) for (const p of D.m.players.values()) if (p.alive && !(ev.g >> i & 1) && Math.hypot(p.x - s.x, p.z - s.z) < 1.4 && Math.abs(p.y - s.y) < 1.5) { ev.g |= 1 << i; p.hp = Math.min(100, p.hp + 60); if (D.m.mode.nades) p.nades = NADES; p.mags = {}; if (p.ai) p.ai.ammo = 30; D.tell(null, p.id); } });
     } },
 
   // spots: [x, z] del centro, el contenedor mide 6 x 2,5 a lo largo de X. up: altura de la que cuelga
@@ -158,6 +158,7 @@ export class Director {
   set(on) { if (on === this.on) return; this.on = on; this.reset(); }
   state(p = 0) { return { t: 'ev', on: this.on ? 1 : 0, r: this.ready.map(v => Math.round(v * 100) / 100), l: this.list.map(e => [e.k, e.n, e.at, e.by, e.g]), p }; }
   tell(to = null, p = 0) { this.m.send(to, this.state(p)); }
+  bars(k) { const no = this.m.mode.noev; return no === true || !!no?.includes(k); } // eventos que el modo de juego no admite
   busy() { return this.list.some(e => this.m.t - e.at < KINDS[e.k].busy); }
 
   start(k, n = Math.floor(this.m.rnd() * 1e6), by = 0) {
@@ -165,7 +166,7 @@ export class Director {
     this.list.push({ k, n, at: Math.round(this.m.t * 1000) / 1000, by, g: 0 }); this.past = [k, ...this.past].slice(0, 3); this.mark(false); this.tell(); return true;
   }
   use(p, i) {
-    const l = Number.isInteger(i) && this.levers[i], m = this.m; if (!this.on || !l || m.phase !== 'play' || !p.alive || m.t < this.ready[i] || this.busy() || this.list.some(e => e.k === l.k) || Math.hypot(p.x - l.at[0], p.z - l.at[2]) > 2.4 || Math.abs(p.y - l.at[1]) > 1.6) return false;
+    const l = Number.isInteger(i) && this.levers[i], m = this.m; if (!this.on || !l || this.bars(l.k) || m.phase !== 'play' || !p.alive || m.t < this.ready[i] || this.busy() || this.list.some(e => e.k === l.k) || Math.hypot(p.x - l.at[0], p.z - l.at[2]) > 2.4 || Math.abs(p.y - l.at[1]) > 1.6) return false;
     const K = KINDS[l.k], d = dataOf(l.k, this.world.id); this.ready = this.ready.map(v => Math.max(v, m.t + 12)); this.ready[i] = m.t + COOL; p.inv = 0;
     this.start(l.k, K.aim ? K.aim(d, m, p, l) : l.n ?? undefined, p.id); this.next = Math.max(this.next, m.t + K.busy + 15);
     for (const q of m.players.values()) if (q.ai && q !== p && q.alive && !q.ai.target && m.rnd() < 0.5) { q.ai.last = { x: p.x, y: p.y, z: p.z }; q.ai.repath = 0; } // la palanca se oye en todo el mapa
@@ -173,12 +174,12 @@ export class Director {
   }
 
   tick(dt) {
-    if (!this.on) return; const m = this.m, t = m.t, w = this.world, n = this.list.length;
+    if (!this.on || this.m.mode.noev === true) return; const m = this.m, t = m.t, w = this.world, n = this.list.length;
     this.list = this.list.filter(e => t - e.at < KINDS[e.k].dur); if (this.list.length !== n) this.tell();
     if (t >= this.next) {
       if (this.busy()) this.next = t + 4; else if (this.opt.every || (this.count < 2 && m.left > 30)) {
-        const pool = this.opt.only || poolOf(w.id), fresh = pool.filter(k => !this.past.includes(k) && !this.list.some(e => e.k === k)), l = fresh.length ? fresh : pool, own = l.filter(k => KINDS[k].own), from = own.length && m.rnd() < 0.45 ? own : l;
-        const k = from[Math.floor(m.rnd() * from.length)]; this.count++; this.start(k); this.next = t + (this.opt.every ? KINDS[k].busy + this.opt.every : 70 + m.rnd() * 35);
+        const pool = (this.opt.only || poolOf(w.id)).filter(k => !this.bars(k)), fresh = pool.filter(k => !this.past.includes(k) && !this.list.some(e => e.k === k)), l = fresh.length ? fresh : pool, own = l.filter(k => KINDS[k].own), from = own.length && m.rnd() < 0.45 ? own : l;
+        const k = from[Math.floor(m.rnd() * from.length)]; if (!k) { this.next = t + 30; return; } this.count++; this.start(k); this.next = t + (this.opt.every ? KINDS[k].busy + this.opt.every : 70 + m.rnd() * 35);
       }
     }
     if (t >= this.bait) this.lure();

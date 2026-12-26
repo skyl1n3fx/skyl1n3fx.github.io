@@ -98,9 +98,10 @@ export class Volley {
     const world = this.world(), fx = this.fx;
     for (const b of [...this.bolts]) {
       const a = b.p, z = boltAt(b.eye, b.d, b.t += dt), s = between(a, z), wall = world.raycast(a, s.d, s.l); let t = wall ? wall.t : s.l, who = null;
-      if (b.mine) for (const [id, f] of this.foes()) if (f.alive) { const h = rayPlayer(a, s.d, f.pos, f.fl & 1, t); if (h) { t = h.t; who = [id, h.head]; } }
-      b.p = who || wall ? { x: a.x + s.d.x * t, y: a.y + s.d.y * t, z: a.z + s.d.z * t } : z; this.show(b);
+      const car = b.mine && this.cars?.(a, s.d, t); if (b.mine) for (const [id, f] of this.foes()) if (f.alive) { const h = rayPlayer(a, s.d, f.pos, f.fl & 1, t); if (h) { t = h.t; who = [id, h.head]; } } if (car && car.t < t) { t = car.t; who = null; }
+      const metal = car && car.t <= t; b.p = who || metal || wall ? { x: a.x + s.d.x * t, y: a.y + s.d.y * t, z: a.z + s.d.z * t } : z; this.show(b);
       if (who) { this.drop(b); this.hit(who[0], b.p, who[1]); }
+      else if (metal) { this.drop(b); this.ram(car.c, b.p); }
       else if (wall) { // queda clavado un rato
         this.bolts = this.bolts.filter(x => x !== b); b.o.position.set(b.p.x - s.d.x * 0.22, b.p.y - s.d.y * 0.22, b.p.z - s.d.z * 0.22); b.life = 6; this.stuck.push(b); if (this.stuck.length > 12) this.scene.remove(this.stuck.shift().o); fx.impact(b.p, wall); this.hear('clava', V.set(b.p.x, b.p.y, b.p.z));
       } else { if (Math.random() < dt * 50) fx.bit(b.p.x, b.p.y, b.p.z, 0, 0.2, 0, 0.022, 0.35, 0xf4ead2, 0, 1); if (b.t > BOLT_LIFE) this.drop(b); }

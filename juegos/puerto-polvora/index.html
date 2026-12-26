@@ -24,6 +24,7 @@
     <div class="row"><button id="make">Crear sala</button><button id="solo">Solo con bots</button></div>
     <form id="joinf" class="row"><input id="code" maxlength="5" placeholder="Código" aria-label="Código de sala" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Entrar</button></form>
     <div id="lvl"><span id="lvlt">Bots</span><div id="bots" role="radiogroup" aria-labelledby="lvlt"></div></div>
+    <div id="model"><label for="mode">Modo</label><select id="mode"><option value="-1">Variados, uno por ronda</option></select></div>
     <div id="mapl"><label for="map">Mapa</label><select id="map"><option value="-1">Todos por turnos</option></select><select id="foes" aria-label="Cuántos bots"></select></div>
     <p id="status" role="status"></p>
   </div>
@@ -33,13 +34,14 @@
   <div id="scope"></div><div id="hurt"></div><div id="dirs"></div>
   <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="mark"><i></i><i></i></div>
-  <div id="nums"></div>
+  <div id="nums"></div><div id="goals"></div>
   <div id="top"><span id="rank"></span><strong id="clock">4:00</strong><span id="lead"></span></div>
   <p id="link"></p>
   <ol id="feed"></ol>
   <div id="note"></div>
   <button id="room" hidden><strong>Sala <span id="roomc"></span></strong><span id="roomt"></span></button>
-  <p id="coach"></p>
+  <p id="coach"></p><p id="use"></p>
+  <div id="car"><strong id="carv"></strong><div class="bar"><i id="carb"></i></div><div class="bar" id="heatw"><i id="heat"></i></div></div>
   <div id="life"><strong id="hp">100</strong><div class="bar"><i id="hpb"></i></div></div>
   <div id="arms"><ol id="slots"></ol><div id="ammo"><span id="nade"><kbd>G</kbd><i id="nadei"></i><b id="nades">2</b></span><strong id="mag">30</strong><span id="res"></span></div><div class="bar"><i id="rel"></i></div></div>
   <div id="dead"><b>(×_×)</b><p id="deadt"></p><span id="deadc"></span><small id="tip"></small></div>
@@ -54,10 +56,12 @@
   <button id="tslide" aria-label="Deslizarse"><svg viewBox="0 0 24 24"><path d="M12 3v17M5 13l7 7 7-7"/></svg></button>
   <button id="treload" aria-label="Recargar"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.200M17 1v5h-5"/></svg></button>
   <button id="tnade" aria-label="Lanzar granada"><i id="tnadei"></i><b id="tnaden">2</b></button>
+  <button id="tuse" aria-label="Subir o bajar del vehículo"><svg viewBox="0 0 24 24"><path d="M2 15V11l4-5h9l4 5h3v4M9 16h6M7 11h9"/><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/></svg></button>
+  <button id="tseat" aria-label="Cambiar de puesto"><svg viewBox="0 0 24 24"><path d="M4 8h15M15 3l5 5-5 5M20 17H5M9 12l-5 5 5 5"/></svg></button>
   <button id="tmenu" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 4v16M16 4v16"/></svg></button>
 </div>
 
-<section id="board"><h2 id="boardt">Marcador</h2><table><thead><tr><th></th><th>Bajas</th><th>Muertes</th></tr></thead><tbody id="rows"></tbody></table>
+<section id="board"><h2 id="boardt">Marcador</h2><p id="boardm"></p><p id="tsc"></p><table><thead><tr><th></th><th>Bajas</th><th>Muertes</th></tr></thead><tbody id="rows"></tbody></table>
   <div id="mine"><p>Te ganaste el apodo <strong id="nick"></strong></p><div id="nums2"></div><p id="record"></p>
   <button id="again" class="go"><span id="againt">Revancha ya</span><small id="againk">Clic o Enter</small></button><span id="againn"></span></div>
   <p id="boardn"></p></section>
@@ -74,7 +78,7 @@
     <label for="mus">Música</label><input id="mus" type="range" min="0" max="1" step="0.02">
     <label id="aidl"><input id="aid" type="checkbox"> Ayuda de puntería</label>
     <label id="evl"><input id="evs" type="checkbox"> Eventos de mapa</label>
-    <dl id="keys"><dt>WASD</dt><dd>moverse</dd><dt>Espacio</dt><dd>saltar</dd><dt>Mayús</dt><dd>deslizarse</dd><dt>Clic</dt><dd>disparar</dd><dt>Clic der.</dt><dd>apuntar</dd><dt>R</dt><dd>recargar</dd><dt>1 a 8</dt><dd>cambiar arma</dd><dt>Q</dt><dd>arma anterior</dd><dt>G</dt><dd>granada</dd><dt>F</dt><dd>usar palanca</dd><dt>Tab</dt><dd>marcador</dd><dt>Esc</dt><dd>pausa</dd></dl>
+    <dl id="keys"><dt>WASD</dt><dd>moverse</dd><dt>Espacio</dt><dd>saltar</dd><dt>Mayús</dt><dd>deslizarse</dd><dt>Clic</dt><dd>disparar</dd><dt>Clic der.</dt><dd>apuntar</dd><dt>R</dt><dd>recargar</dd><dt>1 a 8</dt><dd>cambiar arma</dd><dt>Q</dt><dd>arma anterior</dd><dt>G</dt><dd>granada</dd><dt>F</dt><dd>usar palanca</dd><dt>E</dt><dd>subir o bajar</dd><dt>Tab</dt><dd>marcador</dd><dt>Esc</dt><dd>pausa</dd></dl>
     <button id="leave">Salir al menú</button>
   </div>
 </section>

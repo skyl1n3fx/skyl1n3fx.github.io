@@ -42,6 +42,7 @@ const S = {
   shot1(d, t) { burst(d, t, 0.32, 1900, 0.4, 0.95, 'lowpass', 180); tone(d, t, 0.2, 150, 38, 0.9); burst(d, t + 0.32, 0.06, 1800, 3, 0.18); burst(d, t + 0.46, 0.06, 2300, 3, 0.18); },
   shot2(d, t) { burst(d, t, 0.6, 3400, 0.4, 0.9, 'lowpass', 160); tone(d, t, 0.25, 260, 40, 0.8); tone(d, t, 0.12, 1400, 300, 0.12, 'sawtooth'); burst(d, t + 0.55, 0.05, 2600, 4, 0.16); burst(d, t + 0.75, 0.05, 2000, 4, 0.16); },
   shot3(d, t) { burst(d, t, 0.5, 500, 0.6, 0.8, 'bandpass', 1800); tone(d, t, 0.25, 110, 50, 0.7); },
+  shot20(d, t) { burst(d, t, 0.1, 2000, 0.5, 0.55, 'lowpass', 300); tone(d, t, 0.09, 150, 45, 0.6); burst(d, t, 0.025, 4200, 1, 0.22); }, crash(d, t) { burst(d, t, 0.22, 700, 0.6, 0.8, 'lowpass', 120); tone(d, t, 0.16, 120, 48, 0.5, 'square'); burst(d, t + 0.05, 0.12, 2600, 3, 0.2); }, point(d, t) { [523, 659, 784].forEach((f, i) => tone(d, t + i * 0.09, 0.24, f, f, 0.2, 'triangle')); }, lost(d, t) { [440, 349].forEach((f, i) => tone(d, t + i * 0.13, 0.24, f, f, 0.18, 'triangle')); },
   boom(d, t) { burst(d, t, 1.1, 900, 0.3, 1.5, 'lowpass', 60); tone(d, t, 0.6, 95, 26, 1.4); burst(d, t, 0.05, 4200, 0.6, 0.7); for (let i = 0; i < 5; i++) burst(d, t + 0.25 + Math.random() * 0.5, 0.05, 1500 + Math.random() * 2500, 3, 0.1); },
   whiz(d, t) { burst(d, t, 0.16, 5200, 5, 0.5, 'bandpass', 1300); }, ping(d, t) { burst(d, t, 0.04, 3600, 4, 0.22); tone(d, t, 0.18, 2300 + Math.random() * 900, 1700, 0.05); }, thud(d, t) { burst(d, t, 0.06, 700, 1.5, 0.3); }, ok(d, t) { tone(d, t, 0.1, 784, 784, 0.12, 'triangle'); tone(d, t + 0.08, 0.16, 1175, 1175, 0.12, 'triangle'); },
   hit(d, t) { tone(d, t, 0.06, 900, 700, 0.22, 'triangle'); }, head(d, t) { tone(d, t, 0.14, 1900, 1500, 0.26, 'triangle'); tone(d, t, 0.2, 2850, 2700, 0.1); },
@@ -61,4 +62,11 @@ export function play(name, at) {
   if (!ac || ac.state !== 'running' || (at && at.dist > 90)) return; let d = dest(at);
   if (/^(shot|boom)/.test(name)) { if (d === out) { d = ac.createGain(); d.connect(out); } d.connect(echo); }
   S[name](d, ac.currentTime);
+}
+// Motor: un solo oscilador que sigue al vehículo que más se oye. v: 0 apagado, 1 a fondo y encima
+let mot = null;
+export function engine(v, rev = v) {
+  if (!ac || ac.state !== 'running') return;
+  if (!mot) { if (v < 0.03) return; const o = ac.createOscillator(), q = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; q.type = 'square'; f.type = 'lowpass'; g.gain.value = 0; o.connect(f); q.connect(f); f.connect(g).connect(out); o.start(); q.start(); mot = { o, q, f, g }; }
+  const t = ac.currentTime, h = 38 + rev * 74; mot.o.frequency.setTargetAtTime(h, t, 0.07); mot.q.frequency.setTargetAtTime(h * 0.503, t, 0.07); mot.f.frequency.setTargetAtTime(240 + rev * 900, t, 0.08); mot.g.gain.setTargetAtTime(v < 0.03 ? 0 : 0.03 + v * 0.1, t, 0.09);
 }
