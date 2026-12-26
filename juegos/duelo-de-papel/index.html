@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Doblez, duelo de cartas vivas</title>
+<meta name="description" content="Eliges en secreto, se abre todo a la vez. Duelo de cartas que se levantan en origami, para 2 a 4 en el navegador, gratis y sin instalar nada.">
+<meta name="theme-color" content="#e2cda8">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/kaisei-decol-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/zen-maru-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script src="vendor/peerjs.min.js" defer></script>
+</head>
+<body data-mode="menu">
+<canvas id="view" aria-label="Mesa de juego"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<section id="hud" aria-label="Duelo">
+  <div id="col"><ol id="players"></ol><p id="tip" role="status"></p></div>
+  <div id="top"><p id="round"></p><div id="stick" aria-hidden="true"><i></i></div></div>
+  <div id="corner">
+    <button id="bPause" class="ic" aria-label="Pausa y ajustes" title="Pausa (Esc)"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+    <button id="bEmo" class="ic" aria-label="Gestos" title="Gestos (G)"><span>^_^</span></button>
+    <button id="bEye" class="ic" aria-label="Ver dónde golpean los rivales" title="Ver golpes rivales (V)"><svg viewBox="0 0 24 24"><path d="M3 12c4-7 14-7 18 0-4 7-14 7-18 0z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
+    <button id="chip" hidden><b id="chipCode"></b><span id="chipDo">Copiar enlace</span></button>
+  </div>
+  <div id="faces" hidden></div>
+  <aside id="info" hidden></aside>
+  <div id="ink" aria-live="polite"><div id="drops"></div><span>Tinta</span></div>
+  <div id="hand" aria-label="Tu mano"></div>
+  <button id="ready"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="back" cx="60" cy="60" r="55"/><circle class="ring" cx="60" cy="60" r="55" pathLength="100"/></svg><b id="readyText">Listo</b><i id="secs"></i></button>
+  <div id="banner" role="status"></div>
+  <div id="finger" hidden><svg viewBox="0 0 64 64"><path d="M25 58c-6-6-12-14-15-20 2-4 6-3 10 2V13c0-6 8-6 8 0v15c2-3 8-2 8 1 3-2 7 0 7 3 4-1 6 1 6 5 0 8-2 14-5 21z"/></svg></div>
+</section>
+
+<main id="menu">
+  <h1><span class="sr">Doblez</span></h1>
+  <p class="lead">Eliges en secreto. Se abre todo a la vez.</p>
+  <div class="who"><label for="name">Firma</label><input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Papel"><div id="colors" role="radiogroup" aria-label="Tu tinta"></div></div>
+  <div id="decks" role="radiogroup" aria-label="Tu mazo"></div>
+  <button id="bPlay" class="main">Jugar ahora</button>
+  <div class="go"><button id="bCreate" class="alt">Crear sala</button><button id="bCode" class="alt">Entrar con código</button><button id="bSolo" class="alt">Solo con bots</button></div>
+  <p class="more"><button id="bHow" class="link">Cómo se juega</button><button id="bCards" class="link">Las 36 cartas</button><button id="bSet" class="link">Ajustes</button></p>
+</main>
+
+<section id="draft" hidden aria-label="Prepara tu mazo">
+  <h2 id="dTitle">Elige tu mazo</h2><p id="dText"></p>
+  <div id="dDecks"></div><div id="dCards"></div>
+  <div id="dFoot"><div id="dPicks" aria-hidden="true"></div><p id="dWait"></p></div>
+</section>
+
+<section id="result" hidden>
+  <p id="face"></p><h2 id="verdict"></h2><ol id="board"></ol>
+  <div class="row"><button id="bAgain" class="main">Otro duelo</button><button id="bLeave" class="alt">Volver al menú</button></div><p id="again" role="status"></p>
+</section>
+
+<div id="veil" hidden>
+  <section class="note" id="dWaitNet" hidden><h2>Buscando mesa</h2><p id="waitText">Un momento, estamos alisando el papel.</p><div class="folding" aria-hidden="true"><i></i><i></i><i></i></div><button class="alt" id="bCancel">Cancelar</button></section>
+  <section class="note" id="dCode" hidden><h2>Entrar con código</h2><p>Escribe las cinco letras que te pasaron.</p><form id="fCode"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala" placeholder="ABCDE"><button class="main">Entrar</button></form><p id="codeErr" role="alert"></p><button class="link close">Volver</button></section>
+  <section class="note" id="dRoom" hidden><h2 id="roomTitle">Tu sala</h2><p id="roomText">Pasa el código o el enlace. Las sillas vacías las ocupan bots.</p>
+    <div class="row code"><output id="roomCode"></output><button class="alt" id="bCopy">Copiar enlace</button></div>
+    <ul id="roomWho"></ul>
+    <div id="roomSize" role="radiogroup" aria-label="Cuántas sillas"><span>Sillas</span><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
+    <div class="row"><button class="main" id="bBegin">Empezar</button><button class="link" id="bRoomOut">Salir</button></div></section>
+  <section class="note" id="dSolo" hidden><h2>Solo con bots</h2><div class="pick"><span>Rivales</span><div id="soloN" role="radiogroup" aria-label="Rivales"><button data-n="2">1</button><button data-n="3">2</button><button data-n="4">3</button></div></div><div class="pick"><span>Nivel</span><div id="soloL" role="radiogroup" aria-label="Nivel"><button data-n="0">Aprendiz</button><button data-n="1">Oficial</button><button data-n="2">Maestro</button></div></div><div class="row"><button class="main" id="bSoloGo">Empezar</button><button class="link close">Volver</button></div></section>
+  <section class="note wide" id="dHow" hidden><h2>Cómo se juega</h2><div class="how" id="howArt"></div><ul class="keys" id="howKeys"></ul><button class="main close">Entendido</button></section>
+  <section class="note wide" id="dCards36" hidden><h2>Las 36 cartas</h2><div id="album"></div><button class="main close">Cerrar</button></section>
+  <section class="note" id="dSet" hidden><h2 id="setTitle">Ajustes</h2><p id="setNote"></p>
+    <label class="opt">Efectos <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+    <label class="opt">Música <input type="range" id="mus" min="0" max="1" step="0.05"></label>
+    <label class="opt">Sacudidas de cámara <input type="checkbox" id="shake"></label>
+    <label class="opt">Calidad <select id="qual"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Ligera</option></select></label>
+    <ul class="keys" id="setKeys"></ul>
+    <div class="row"><button class="main close" id="bResume">Seguir</button><button class="alt" id="bExit">Salir al menú</button></div></section>
+</div>
+<div id="toast" role="status"></div>
+<noscript>Doblez necesita JavaScript para funcionar.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
