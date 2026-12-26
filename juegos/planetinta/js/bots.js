@@ -24,7 +24,7 @@ export function think(m, p, dt) {
     let bs = -99;
     for (let i = 0; i < 9; i++) {
       const o = { p: p.p, f: p.f }, ang = (rnd() - 0.5) * 4.6, d = 0.25 + rnd() * 0.75; advance(o, ang, d);
-      const t = sphere.nearest(o.p, p.tile); let s = 0; for (const n of [t, ...sphere.adj[t]]) for (const k of sphere.adj[n]) if (m.owner[k] !== p.c + 1) s += m.owner[k] ? 1.15 : 1;
+      const t = sphere.nearest(o.p, p.tile); let s = 0; for (const n of [t, ...sphere.adj[t]]) for (const k of sphere.adj[n]) if (m.owner[k] !== p.c + 1) s += m.world.w[k] * (m.owner[k] ? 1.15 : 1);
       s -= Math.abs(ang) * 4 + d * 9; if (s > bs) { bs = s; a.goal = o.p; }
     }
     a.mode = 'go'; a.time = 0.5 + rnd() * 1.1; a.closed = 0;
