@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Torre Torcida</title>
+<meta name="description" content="Carrera de apilar casas, bañeras y vacas en una ciudad flotante. Juego multijugador en el navegador, gratis y sin instalar nada.">
+<meta name="theme-color" content="#8db9da">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/berkshire.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script src="vendor/peerjs.min.js" defer></script>
+</head>
+<body data-mode="menu">
+<canvas id="view" aria-label="Ciudad flotante con las torres de todos los jugadores"></canvas>
+
+<section id="hud">
+  <div id="top"><div class="sign"><b id="modeName"></b><time id="clock">0:00</time><span id="mine"></span></div></div>
+  <div id="corner">
+    <button id="chip" class="btn small" hidden>Sala <b id="chipCode"></b></button>
+    <button id="bEmo" class="btn small" aria-label="Opinar">^o^</button>
+    <button id="bPause" class="btn small ico" aria-label="Pausa y ajustes" title="Pausa (Esc)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="faces" hidden></div>
+  <p id="tip" role="status"></p>
+  <div id="magic">
+    <p id="pips" aria-label="Piezas para la próxima magia"><span></span><i></i><i></i><i></i></p>
+    <button id="mW" class="spell white" hidden><svg viewBox="0 0 48 48"></svg><b></b><span></span><kbd>Q</kbd></button>
+    <button id="mD" class="spell dark" hidden><svg viewBox="0 0 48 48"></svg><b></b><span></span><kbd>E</kbd></button>
+  </div>
+  <div id="big" aria-live="polite"><b></b><span></span></div>
+</section>
+
+<main id="menu">
+  <h1 aria-label="Torre Torcida"></h1>
+  <p class="lead">Apila casas, bañeras y vacas hasta la nube. Que se caiga la de al lado.</p>
+  <div class="who">
+    <label for="name">Tu nombre</label><input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Vecino">
+    <div id="colors" role="radiogroup" aria-label="Color de tu globo"></div>
+  </div>
+  <div class="go">
+    <button id="bPlay" class="btn main">Jugar ahora</button>
+    <button id="bCreate" class="btn">Crear sala</button>
+    <button id="bCode" class="btn">Entrar con código</button>
+    <button id="bSolo" class="btn">Solo con bots</button>
+  </div>
+  <p class="more"><button id="bHow" class="link">Cómo se juega</button><button id="bSet" class="link">Ajustes</button></p>
+</main>
+
+<section id="result" class="mural" hidden>
+  <h2 id="verdict"></h2><p id="face"></p>
+  <ol id="board"></ol>
+  <div class="row" id="finalRow"><button id="bAgain" class="btn main">Otra copa ya</button><button id="bLeave" class="btn">Volver al menú</button></div>
+  <p id="again"></p>
+</section>
+
+<div id="veil" hidden>
+  <section class="mural" id="dWait" hidden><h2>Buscando vecinos</h2><p id="waitText"></p><div class="hoist" aria-hidden="true"><i></i><i></i><i></i></div><button class="btn" id="bCancel">Cancelar</button></section>
+  <section class="mural" id="dCode" hidden><h2>Entrar con código</h2><p>Escribe las cinco letras que te pasaron.</p><form id="fCode"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala" placeholder="ABCDE"><button class="btn main">Entrar</button></form><p id="codeErr" role="alert"></p><button class="btn close">Volver</button></section>
+  <section class="mural" id="dRoom" hidden><h2>Tu sala está abierta</h2><p>Pasa el código o el enlace. Mientras tanto, quien llegue puede construir en el recreo.</p><output id="roomCode"></output><p id="roomWho" role="status"></p>
+    <label class="opt">Bots <select id="level2"><option value="0">Aprendices</option><option value="1">Albañiles</option><option value="2">Maestros</option></select></label>
+    <div class="row"><button class="btn" id="bShut">Cerrar sala</button><button class="btn" id="bCopy">Copiar enlace</button><button class="btn main" id="bBegin">Empezar la copa</button></div></section>
+  <section class="mural wide" id="dHow" hidden><h2>Cómo se juega</h2>
+    <p>Tres rondas rápidas por copa. Las piezas bajan colgadas de tu globo: muévelas, gíralas y déjalas donde aguanten.</p>
+    <ul class="rounds"><li><b>Hasta la nube</b> Sube a 15 metros antes que nadie y aguanta ahí dos segundos y medio.</li><li><b>Manos contadas</b> Coloca tus 18 piezas antes que nadie. Cada una que se cae cuesta una de tus cuatro vidas.</li><li><b>Bajo la cuerda</b> Coloca todas las que puedas sin pasar la cuerda de tender.</li></ul>
+    <ul class="spells" id="howMagic"></ul>
+    <p>Cada tres piezas firmes te ofrecen dos magias y te quedas con una. La clara te ayuda; la oscura le cae al rival marcado con la flecha roja.</p>
+    <ul class="keys" id="howKeys"></ul>
+    <button class="btn main close">Entendido</button></section>
+  <section class="mural" id="dSet" hidden><h2 id="setTitle">Ajustes</h2><p id="setNote"></p>
+    <label class="opt">Efectos <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+    <label class="opt">Música <input type="range" id="mus" min="0" max="1" step="0.05"></label>
+    <label class="opt">Nivel de los bots <select id="level"><option value="0">Aprendices</option><option value="1">Albañiles</option><option value="2">Maestros</option></select></label>
+    <label class="opt">Sacudidas de cámara <input type="checkbox" id="shake"></label>
+    <label class="opt">Calidad <select id="qual"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Ligera</option></select></label>
+    <ul class="keys" id="setKeys"></ul>
+    <div class="row"><button class="btn" id="bExit">Salir al menú</button><button class="btn main close" id="bResume">Listo</button></div></section>
+</div>
+<div id="toast" role="status"></div>
+<noscript>Torre Torcida necesita JavaScript para funcionar.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
