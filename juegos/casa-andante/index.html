@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Casa Andante</title>
+<meta name="description" content="Una casa vieja con patas mecánicas cruza la tormenta. Cooperativo de 1 a 4 personas en el navegador.">
+<meta name="theme-color" content="#132b36">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/gotisch-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-v="carga">
+<canvas id="juego" aria-label="La casa andante cruzando la tormenta"></canvas>
+
+<main id="menu">
+  <h1 id="titulo" aria-label="Casa Andante"></h1>
+  <div id="colgante">
+    <div data-p="inicio">
+      <button id="b-ya" class="tira roja" type="button">Jugar ahora</button>
+      <button id="b-crear" class="tira" type="button">Crear sala</button>
+      <button id="b-codigo" class="tira" type="button">Entrar con código</button>
+      <button id="b-solo" class="tira" type="button">Solo con bots</button>
+    </div>
+    <form data-p="codigo" hidden>
+      <label class="tira campo"><span>Código</span><input id="codigo" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"></label>
+      <button class="tira roja" type="submit">Entrar</button>
+      <button class="tira volver" type="button">Volver</button>
+    </form>
+  </div>
+  <div id="quien">
+    <div id="elenco" role="radiogroup" aria-label="Tu personaje"></div>
+    <label id="l-nombre">Te llamas <input id="nombre" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Polizón"></label>
+  </div>
+  <p id="aviso" role="status"></p>
+  <button id="b-ajustes" type="button">Controles y ajustes</button>
+</main>
+
+<div id="hud">
+  <div id="estado">
+    <div class="medida" id="m-casa"><b>Casa</b><span class="riel"><i></i></span><output>100</output></div>
+    <div class="medida" id="m-pres"><b>Presión</b><span class="riel"><i></i></span><output>50</output></div>
+    <p id="alforja"><span id="h-carbon"></span><span id="h-estrella"></span></p>
+  </div>
+  <canvas id="ruta" aria-hidden="true"></canvas>
+  <div id="jefe"><b></b><span class="riel"><i></i></span></div>
+  <p id="orden" role="status"></p>
+  <button id="b-pausa" type="button" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M6 4l5-1v17l-5 1zM14 3l5 1v17l-5-1z"/></svg></button>
+  <p id="guia"></p>
+  <div id="tablero" role="group" aria-label="Pedir manos en una estación"></div>
+  <p id="mandos"></p>
+  <div id="zona"><i id="perilla"></i></div>
+  <button id="t-usar" class="dedo" type="button">Usar</button><button id="t-saltar" class="dedo" type="button">Saltar</button>
+</div>
+
+<div id="cartel"><b></b><span></span></div>
+
+<section id="sala" hidden>
+  <h2>Sala <span id="s-cod"></span></h2>
+  <p id="s-quien"></p>
+  <button id="b-copiar" class="tira" type="button">Copiar enlace</button>
+  <div class="niveles" role="radiogroup" aria-label="Dificultad"></div>
+  <button id="b-zarpar" class="tira roja" type="button">Echar a andar</button>
+</section>
+
+<section id="voto" hidden>
+  <h2>La casa merece un arreglo</h2><p id="v-left"></p>
+  <div id="opciones"></div>
+</section>
+
+<section id="final" hidden>
+  <p id="f-kao"></p><h2 id="f-tit"></h2><p id="f-sub"></p><p id="f-marca"></p>
+  <ul id="f-gente"></ul>
+  <div class="niveles" role="radiogroup" aria-label="Dificultad"></div>
+  <div class="fila"><button id="b-otra" class="tira roja" type="button">Otro viaje</button><button id="b-salir2" class="tira" type="button">Salir</button></div>
+  <p id="f-espera"></p>
+</section>
+
+<dialog id="pausa">
+  <h2>Pausa</h2><p id="p-nota"></p>
+  <div class="cols"><dl id="p-teclas"></dl>
+  <div class="mandos"><label>Efectos <input id="a-sfx" type="range" min="0" max="1" step=".05"></label><label>Música <input id="a-mus" type="range" min="0" max="1" step=".05"></label><label class="check"><input id="a-sac" type="checkbox"> Sacudidas de cámara</label><label class="check"><input id="a-guia" type="checkbox"> Consejos en pantalla</label></div></div>
+  <div class="fila"><button id="b-seguir" class="tira roja" type="button" autofocus>Seguir</button><button id="b-enlace" class="tira" type="button">Copiar enlace</button><button id="b-salir" class="tira" type="button">Salir al menú</button></div>
+</dialog>
+
+<p id="nota" role="status"></p>
+<div id="telon" class="cerrado" aria-hidden="true"><i></i><i></i></div>
+<noscript>Casa Andante necesita JavaScript.</noscript>
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
