@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Reino de Migas</title>
+<meta name="description" content="Estrategia rápida con miles de hormigas sobre un mantel de picnic. Hasta 6 colonias, en el navegador.">
+<meta name="theme-color" content="#dfe0b8">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/spicy-rice.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body data-mode="carga">
+<canvas id="c" aria-label="Tablero de Reino de Migas"></canvas>
+<div id="cifras" aria-hidden="true"></div>
+
+<main id="menu">
+  <h1>Reino de Migas</h1>
+  <p id="lema">Roba la merienda. Quédate con el mantel.</p>
+  <div id="yo"><label>Tu nombre <input id="nombre" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Hormiga"></label><div id="colores" role="radiogroup" aria-label="Tu colonia"></div></div>
+  <nav id="brocheta">
+    <button id="jugar" class="ban grande" type="button">Jugar ahora</button>
+    <button id="crear" class="ban" type="button">Crear sala</button>
+    <button id="codigo" class="ban" type="button">Entrar con código</button>
+    <button id="bots" class="ban" type="button">Solo con bots</button>
+  </nav>
+  <p id="pie"><button id="como" class="liga" type="button">Cómo se juega</button><button id="ajustes" class="liga" type="button">Ajustes</button><span id="palmares"></span></p>
+</main>
+
+<div id="hud">
+  <div id="arriba"><div id="reloj">6:00</div><div id="barra" aria-label="Reparto de hormigas"></div></div>
+  <ol id="tabla"></ol>
+  <button id="pausa" class="disco" type="button" aria-label="Pausa"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.4" height="14" rx="1.6"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.6"/></svg></button>
+  <div id="cuanto" role="radiogroup" aria-label="Cuántas hormigas mandas"></div>
+  <div id="poderes"></div>
+  <div id="extra"><button id="todas" class="disco" type="button" aria-label="Elegir todos mis hormigueros"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="3"/><circle cx="18" cy="7" r="3"/><circle cx="6" cy="17.5" r="3"/><circle cx="18" cy="17.5" r="3"/><circle cx="12" cy="12" r="3"/></svg><kbd>G</kbd></button><button id="gesto" class="disco" type="button" aria-label="Gestos"><span>^o^</span><kbd>T</kbd></button><div id="caras" hidden></div></div>
+  <div id="noticias" role="status"></div>
+  <p id="pista"></p>
+  <div id="dedo" hidden><svg viewBox="0 0 48 60"><path d="M18 56c-6-7-11-14-14-20-2-4 3-7 6-4l5 5V8c0-6 8-6 8 0v16c0-4 7-4 7 0v3c0-4 7-4 7 1v3c0-3 6-3 6 1v11c0 6-2 9-4 13z"/></svg></div>
+  <div id="cambio" hidden></div>
+</div>
+<div id="grito"></div>
+<div id="aviso" role="status"></div>
+
+<div id="velo" hidden>
+  <section class="hoja" id="d-solo"><h2>Solo con bots</h2><div id="mapas" role="radiogroup" aria-label="Mapa"></div><p id="m-txt"></p><div class="op"><span>Rivales</span><div id="rivales" class="fichas" role="radiogroup" aria-label="Rivales"></div></div><div class="op"><span>Bots</span><div id="nivel" class="fichas" role="radiogroup" aria-label="Nivel de los bots"></div></div><div class="pies"><button id="solo-ir" class="ban grande" type="button">Empezar</button><button class="liga cerrar" type="button">Volver</button></div></section>
+  <section class="hoja" id="d-sala"><h2>Sala <b id="s-cod"></b></h2><p id="s-txt"></p><ul id="s-lista"></ul><div id="s-reglas"><div id="mapas2" role="radiogroup" aria-label="Mapa"></div><div class="op"><span>Rivales</span><div id="rivales2" class="fichas" role="radiogroup" aria-label="Rivales"></div></div><div class="op"><span>Bots</span><div id="nivel2" class="fichas" role="radiogroup" aria-label="Nivel de los bots"></div></div></div><div class="pies"><button id="s-ir" class="ban grande" type="button">Empezar</button><button id="s-copiar" class="ban" type="button">Copiar enlace</button><button id="s-salir" class="liga" type="button">Salir</button></div></section>
+  <form class="hoja" id="d-codigo"><h2>Entrar con código</h2><label for="cod">Cinco letras o números que te pasó quien abrió la sala.</label><input id="cod" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><p id="c-err" role="alert"></p><div class="pies"><button class="ban grande" type="submit">Entrar</button><button class="liga cerrar" type="button">Volver</button></div></form>
+  <section class="hoja ancha" id="d-como"><h2>Cómo se juega</h2><ul id="reglas"></ul><dl id="teclas"></dl><div class="pies"><button class="ban cerrar" type="button">Entendido</button></div></section>
+  <section class="hoja" id="d-ajustes"><h2 id="a-tit">Ajustes</h2><p id="a-txt"></p><label class="op">Efectos <input id="v-fx" type="range" min="0" max="1" step="0.05"></label><label class="op">Música <input id="v-mus" type="range" min="0" max="1" step="0.05"></label><label class="op">Calidad <select id="cal"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Baja, sin sombras</option></select></label><label class="op"><span>Sacudir la cámara</span><input id="sacudir" type="checkbox"></label><div class="pies"><button id="seguir" class="ban grande" type="button">Listo</button><button id="a-como" class="liga" type="button">Cómo se juega</button><button id="salir" class="liga" type="button">Salir al menú</button></div></section>
+  <section class="hoja" id="d-espera"><h2 id="e-tit">Un momento</h2><p id="e-txt"></p><button id="e-no" class="liga" type="button">Cancelar</button></section>
+</div>
+
+<section id="final" class="hoja" hidden><h2 id="f-tit"></h2><p id="f-sub"></p><ol id="f-lista"></ol><p id="f-dato"></p><div class="pies"><button id="f-otra" class="ban grande" type="button">Otra partida</button><button id="f-salir" class="liga" type="button">Salir al menú</button></div><p id="f-sig"></p></section>
+
+<noscript>Reino de Migas necesita JavaScript.</noscript>
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
