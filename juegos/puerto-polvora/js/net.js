@@ -3,7 +3,7 @@
 import { Match } from './match.js';
 import { theWorld } from './world.js';
 import { cleanHost } from './valid.js';
-const PREFIX = 'puerto-polvora-v4q-', PUBLIC = 12;
+const PREFIX = 'puerto-polvora-v4r-', PUBLIC = 12;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), n => ABC[n % ABC.length]).join('');
 export const validCode = c => /^[A-HJ-NP-Z2-9]{5}$/.test(c);
@@ -33,7 +33,7 @@ export function ticker(ms, fn) {
 export function localSession(name, opts = {}) {
   const s = { host: true, code: opts.code || null, online: !!opts.peer, onmsg: () => {}, onclose: () => {} };
   const links = new Map(), hall = new Set(); let me = null, last = performance.now(); const early = [];
-  const match = s.match = new Match({ size: opts.size ?? 6, level: opts.level, map: opts.map, rotate: opts.rotate, room: !!opts.code, send: (id, m) => {
+  const match = s.match = new Match({ size: opts.size ?? 6, level: opts.level, map: opts.map, rotate: opts.rotate, room: !!opts.code, events: opts.events, send: (id, m) => {
     if (id === null || id === me || me === null) me === null ? early.push([id, m]) : s.onmsg(m);
     if (id === null) for (const c of links.values()) { if (c.open && !(m.t === 'w' && c.dataChannel?.bufferedAmount > 60000)) c.send(m); } else links.get(id)?.send(m);
   } });
@@ -96,11 +96,11 @@ async function joinRoom(id, code, name) {
 
 // Reclama la sala como anfitrión; si ya existe, entra como invitado. Con `patient` insiste: tras una caída brusca
 // el intermediario tarda hasta un minuto en soltar el identificador del anfitrión anterior.
-async function enter(id, code, name, { level, map, rotate, size, patient } = {}) {
+async function enter(id, code, name, { level, map, rotate, size, patient, events } = {}) {
   let why; const until = performance.now() + (patient && code ? 70000 : 0);
   for (let i = 0; i < 3 || performance.now() < until; i++) {
     if (patient?.off) throw new Error('nadie');
-    try { return localSession(name, { peer: await openPeer(id), code, level, map, rotate, size }); } catch (e) { if (e.message !== 'ocupado') throw e; }
+    try { return localSession(name, { peer: await openPeer(id), code, level, map, rotate, size, events }); } catch (e) { if (e.message !== 'ocupado') throw e; }
     try { return await joinRoom(id, code, name); } catch (e) { why = e; if (e.message === 'llena' || e.message === 'sin-red' || (!code && e.message === 'timeout')) throw e; }
     await wait(600 + Math.random() * 900);
   }

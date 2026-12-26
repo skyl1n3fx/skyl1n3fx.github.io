@@ -20,6 +20,7 @@ La primera partida trae un tutorial de siete pasos que no interrumpe. Al final d
 | Clic / clic derecho | disparar / apuntar |
 | R, 1 a 8, rueda, Q | recargar, elegir arma, arma siguiente, arma anterior |
 | G | lanzar una granada sin soltar el arma |
+| F | usar una palanca, campana o detonador |
 | Tab / Esc | marcador / pausa |
 | L | copiar el enlace de la sala |
 | Enter o clic | revancha, al final de la ronda |
@@ -40,6 +41,23 @@ En el móvil hay controles táctiles y una ayuda de puntería suave que se apaga
 | 8 Corvo | embestida corta; por la espalda, un tajo | 0,50 s a 2 m |
 
 Los tiempos son la media de `node test/ttk.js`, que simula a una persona contra un rival que esquiva. Aparte hay dos granadas por vida: rebotan, estallan a los 1,7 segundos o al tocar a un rival, y las cajas verdes las reponen.
+
+## Eventos de mapa
+
+En cada ronda ocurren uno o dos eventos, con aviso sonoro, un texto corto y una cuenta atrás. Lo que puede matar se marca antes en el suelo.
+
+- **Generales:** camanchaca (casi no se ve), temblor (la mira tiembla y caen cajas), gravedad ligera, apagón con linternas que también delatan y lluvia de suministros (vida, munición y cohetes).
+- **Puerto Pólvora:** la grúa suelta un contenedor, que se queda un rato como cobertura.
+- **El Varadero:** la marea frena a quien va por abajo; el faro busca, deslumbra y marca a quien ilumina.
+- **La Salitrera:** un tren cruza por la vía; la niebla es una tormenta de arena.
+- **Estación Glaciar:** se quiebra el hielo y el agua hace daño; la niebla es una ventisca.
+- **Combate de Iquique:** andanada de la Esmeralda contra el Huáscar, o al revés.
+- **Puente Alto y Palafitos:** los generales.
+- **La Mina:** los generales sin suministros, porque hay techo; la niebla es una polvareda.
+
+El contenedor, el faro, el tren, el hielo y las dos andanadas también se provocan con una palanca del mapa. Quien la usa pierde el escudo y queda a la vista de todos unos segundos. La luz verde indica que está lista; después descansa 50 segundos. En el móvil aparece un botón al acercarse.
+
+El anfitrión puede quitar los eventos en la pausa, con la casilla *Eventos de mapa*.
 
 ## Publicar en GitHub Pages
 
@@ -65,6 +83,9 @@ npm start            # http://localhost:8080
 npm test             # mapa, física, reglas, mensajes y una ronda completa de bots
 BROKER=9121 PORT=8121 npm start # con intermediario local: abre http://localhost:8121/?broker=9121
 node test/net.e2e.cjs  # dos navegadores contra ese servidor (necesita playwright)
+node test/events.net.cjs # dos navegadores ante los mismos eventos, con relevo de anfitrión
+node test/events.ronda.cjs # dos navegadores y bots por los cinco mapas, con cambio de ronda en pleno evento
+node test/events.cjs   # capturas de cada evento (VISTA=390x844 para verlos como en un teléfono)
 node test/shots.cjs    # capturas en shots/
 node test/armas.cjs pc # capturas de las armas nuevas (también bajo, vertical y apaisado)
 node test/ttk.js       # tiempo para matar de cada arma
@@ -84,11 +105,28 @@ Para añadir un mapa: suma una entrada al final de `MAPS` y, si trae decorado pr
 | `js/weapons.js` | armas e impactos |
 | `js/arsenal.js` | arpón, corvo y granadas: trayectorias, arbitraje y bots |
 | `js/arsenal3d.js`, `js/arsenal-sonidos.js` | modelos, animaciones y sonidos de las armas nuevas |
+| `js/events.js` | reglas de los eventos y datos de cada mapa |
+| `js/events-view.js` | dibujo, avisos y palancas de los eventos |
 | `js/net.js` | salas, conexión y relevo |
 | `js/valid.js` | revisión de lo que manda el anfitrión |
 | `js/coach.js` | tutorial de la primera partida |
 | `js/audio.js` | sonido y música, sintetizados |
 | `js/scene.js`, `js/actors.js`, `js/fx.js` | escenario, personajes, armas y efectos |
 | `js/main.js` | control, cámara, HUD y menú |
+
+### Eventos en un mapa nuevo
+
+Un mapa sin datos usa los generales. Para darle los suyos basta un campo `events` en su entrada de `MAPS`; no hay que tocar el código:
+
+```js
+events: {
+  own: { grua: { spots: [[0, 20], [-9, -8]], up: 17 }, tren: { z: 19.8, len: 26, wide: 2.4, high: 3.2 } },
+  levers: [{ k: 'grua', at: [11, 0, 28], say: 'Soltar un contenedor' }], // qué lanza, dónde está y qué dice
+  fog: 'arena',       // camanchaca (por omisión), arena o ventisca
+  no: ['temblor'],    // generales que no encajan; 'niebla' quita la suya
+}
+```
+
+En `own` caben `grua`, `marea`, `faro`, `tren`, `hielo` y `andanada`; `DECL`, en `js/events.js`, tiene un ejemplo de cada una. El anfitrión solo envía tipo, semilla, hora y autor: zonas, cajas, agua y gravedad se calculan igual en cada navegador, así que quien entra a mitad ve lo mismo.
 
 `vendor/` incluye three.js, PeerJS y la tipografía Saira con sus licencias.
