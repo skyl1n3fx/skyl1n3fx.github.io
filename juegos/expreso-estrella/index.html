@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Expreso Estrella</title>
+<meta name="description" content="Correrías sobre los techos de un tren que cruza el espacio. Hasta seis pasajeros, en el navegador.">
+<meta name="theme-color" content="#0d1f3b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/emblema-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-mode="menu">
+<canvas id="view" aria-label="Expreso Estrella"></canvas>
+
+<main id="menu">
+  <h1><span>Expreso</span> <span>Estrella</span></h1>
+  <p class="lead">Roba carga, cuélgate de los faroles y corre: el último vagón se está soltando.</p>
+  <div class="go">
+    <button id="bPlay" class="ticket">Jugar ahora</button>
+    <nav><button id="bCreate">Crear sala</button><button id="bCode">Entrar con código</button><button id="bSolo">Solo con bots</button></nav>
+  </div>
+  <div class="pax">
+    <div id="cast" role="group" aria-label="Pasajero"></div>
+    <label><span id="who"></span><input id="name" maxlength="14" placeholder="Tu nombre" autocomplete="off" spellcheck="false" aria-label="Tu nombre"></label>
+  </div>
+  <footer><p>Tres minutos de viaje, cuatro estaciones, hasta seis pasajeros</p><div><button id="bHow">Cómo se juega</button><button id="bSet">Ajustes</button></div></footer>
+</main>
+
+<section id="hud">
+  <ol id="rank"></ol>
+  <div id="route"><canvas id="line"></canvas><b id="clock">3:00</b></div>
+  <div id="side"><div><button id="chip" hidden title="Copiar enlace"></button><button id="bPause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg></button></div><div id="goal"></div><p id="crew"></p></div>
+  <div id="feed" aria-live="polite"></div>
+  <div id="word"><b></b><span></span></div>
+  <div id="sign"><svg viewBox="0 0 64 64"><path d="M32 58 8 32h15V6h18v26h15z"/></svg><b></b><small></small></div>
+  <div id="cargo"><svg viewBox="0 0 48 40"><path d="M16 9V5a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v4h11a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V13a4 4 0 0 1 4-4zm5 0h6V6h-6z"/><path class="s" d="m24 14 3 6.500 7 .8-5.200 4.700 1.500 7L24 29.500 17.700 33l1.500-7-5.200-4.700 7-.8z"/></svg><b id="bag">0</b><span id="stop"></span></div>
+  <p id="tip"></p>
+  <div id="stick"><i></i></div>
+  <div id="pads"><button data-b="p" aria-label="Empujar"><svg viewBox="0 0 48 48"><path d="M6 20h16v-9l20 13-20 13v-9H6z"/></svg><span>Empujar</span></button><button data-b="h" aria-label="Gancho"><svg viewBox="0 0 48 48"><path d="M27 5a5 5 0 1 0-6 0v18h-7v-4L6 28c1 9 8 15 18 15s17-6 18-15l-8-9v4h-7z"/></svg><span>Gancho</span></button><button data-b="j" aria-label="Saltar" class="main"><svg viewBox="0 0 48 48"><path d="M24 5 42 25H31v18H17V25H6z"/></svg><span>Saltar</span></button></div>
+  <button id="bEmo" aria-label="Gestos">(^o^)</button><div id="emo"></div>
+</section>
+
+<section id="result" hidden>
+  <p class="to">Llegada a</p><h2 id="rTo"></h2>
+  <div id="rStars"></div><p id="rCrew"></p>
+  <p class="you"><span id="rFace"></span><b id="rYou"></b></p>
+  <ol id="rList"></ol>
+  <div class="end"><button id="bAgain" class="ticket">Otro viaje</button><p id="rNext"></p></div>
+</section>
+
+<div id="veil" hidden>
+  <div class="paper" id="dWait" hidden><h2>Un momento</h2><p id="waitText"></p><div class="dots"><i></i><i></i><i></i></div><button id="bCancel" class="plain">Cancelar</button></div>
+  <div class="paper" id="dRoom" hidden><h2>Tu tren está en el andén</h2><p>Comparte el enlace o dicta este código:</p><b id="roomCode"></b><p id="roomWho"></p><div class="acts"><button id="bBegin" class="ticket">Dar la salida</button><button id="bCopy" class="plain">Copiar enlace</button><button id="bLeave" class="plain">Salir</button></div></div>
+  <form class="paper" id="dCode" hidden><h2>Entrar con código</h2><p>Cinco letras o números. Te los pasa quien abrió la sala.</p><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala"><p id="codeErr" role="alert"></p><div class="acts"><button class="ticket">Subir al tren</button><button type="button" class="plain close">Volver</button></div></form>
+  <div class="paper wide" id="dHow" hidden><h2>Cómo se juega</h2>
+    <p>Junta carga por los techos. Lo que llevas a la espalda se convierte en puntos en cada estación; si caes o te golpean, lo sueltas. La cola del tren se suelta una y otra vez, y siempre lleva una estrella que vale 50.</p>
+    <table><thead><tr><th></th><th>Teclado</th><th>Ratón</th><th>Táctil</th></tr></thead><tbody>
+      <tr><th>Correr</th><td><kbd>A</kbd> <kbd>D</kbd> o flechas</td><td></td><td>Pulgar izquierdo</td></tr>
+      <tr><th>Saltar</th><td><kbd>Espacio</kbd> o <kbd>W</kbd></td><td></td><td>Botón grande</td></tr>
+      <tr><th>Agacharse</th><td><kbd>S</kbd></td><td></td><td>Palanca abajo</td></tr>
+      <tr><th>Gancho</th><td><kbd>E</kbd></td><td>Clic izquierdo, apunta</td><td>Ancla</td></tr>
+      <tr><th>Empujar</th><td><kbd>F</kbd></td><td>Clic derecho</td><td>Flecha</td></tr>
+      <tr><th>Gestos</th><td><kbd>1</kbd> a <kbd>4</kbd></td><td></td><td>Cara</td></tr></tbody></table>
+    <p>Agacharse en plena carrera te hace barrer el suelo. El gancho también atrapa carga lejana, pesca bandidos y rescata a quien cae: son 15 puntos por salvarlo. Si entre todos juntan lo suficiente, la tripulación gana hasta tres estrellas.</p><div class="acts"><button class="ticket close">Entendido</button></div></div>
+  <div class="paper" id="dSet" hidden><h2 id="setTitle">Ajustes</h2><p id="setNote"></p>
+    <label>Efectos <input type="range" id="vol" min="0" max="1" step="0.05"></label><label>Música <input type="range" id="mus" min="0" max="1" step="0.05"></label><label>Sacudir la cámara <input type="checkbox" id="shake"></label><label>Calidad <select id="qual"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Baja</option></select></label>
+    <div class="acts"><button id="bResume" class="ticket">Seguir</button><button id="bExit" class="plain">Salir al menú</button></div></div>
+</div>
+<p id="toast" role="status"></p>
+<noscript>Este juego necesita JavaScript.</noscript>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
