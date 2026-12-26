@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cosas Quietas · Escondite en la tienda de noche</title>
+<meta name="description" content="Escondite de objetos en 3D: duendes que se hacen pasar por teteras y guardianes con linterna y aspiradora. Hasta 8 jugadores, en el navegador y sin instalar nada.">
+<meta name="theme-color" content="#12292b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/mystery-quest.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body data-mode="menu">
+<canvas id="c" aria-label="La tienda por dentro"></canvas>
+<div id="miedo" aria-hidden="true"></div>
+<div id="nombres" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <div id="reloj"><svg viewBox="0 0 120 132" aria-hidden="true"><circle cx="60" cy="13" r="9" fill="none" stroke="#a8742a" stroke-width="5"/><rect x="52" y="17" width="16" height="12" rx="3" fill="#a8742a"/><circle cx="60" cy="78" r="51" fill="#e3a93f" stroke="#2a1a14" stroke-width="4"/><circle cx="60" cy="78" r="42" fill="#fbf0d3"/><path id="tajada" fill="#f2ae3d"/><circle cx="60" cy="78" r="42" fill="none" stroke="#2a1a14" stroke-width="3"/></svg><b id="tiempo">0:25</b></div>
+  <p id="fase"></p>
+  <ol id="equipo"></ol>
+  <div id="arriba"><span id="puntos"><b>0</b> puntos</span><button id="b-pausa" type="button" aria-label="Pausa y ajustes"><svg viewBox="0 0 24 24"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button></div>
+  <p id="consejo" class="papel" role="status"></p>
+  <div id="aviso" role="status"><b></b><span></span></div>
+  <i id="mira" aria-hidden="true"></i>
+  <p id="objetivo"><kbd></kbd><span></span></p>
+  <div id="gana" aria-hidden="true"></div>
+  <div id="vital"><span></span><i><b></b></i></div>
+  <div id="acciones"></div>
+  <div id="palanca" hidden><i></i></div>
+</div>
+
+<section id="sala" hidden>
+  <h2>Sala <span id="s-cod"></span></h2>
+  <p id="s-txt"></p>
+  <ul id="s-gente"></ul>
+  <div class="fila"><button id="s-copiar" class="et" type="button">Copiar enlace</button><button id="s-ir" class="et ambar" type="button">Empezar</button></div>
+  <p class="nota">Mientras tanto, la tienda es vuestra<span class="raton">: haz clic en ella y practica</span>.</p>
+</section>
+
+<main id="menu">
+  <div id="panel">
+    <h1 aria-label="Cosas Quietas"><span>Cosas</span><span class="q">Quietas<i class="ojos" aria-hidden="true"><i></i><i></i></i></span></h1>
+    <div data-v="inicio">
+      <p class="lema">Unos se vuelven teteras. Otros buscan la tetera que ayer no estaba.</p>
+      <div id="quien"><label>Te llamas <input id="nombre" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Alguien"></label><div id="colores" role="radiogroup" aria-label="Color de tu gorro"></div></div>
+      <button id="jugar" class="et ambar grande" type="button"><svg class="hilo" viewBox="0 0 60 60" aria-hidden="true"><path d="M52 44C30 44 34 14 6 4" fill="none" stroke="#f8e8c4" stroke-width="3" stroke-linecap="round"/></svg>Jugar ahora</button>
+      <div class="fila"><button id="crear" class="et" type="button">Crear sala</button><button id="v-codigo" class="et" type="button">Entrar con código</button><button id="solo" class="et" type="button">Solo con bots</button></div>
+      <nav><button id="v-ayuda" class="enlace" type="button">Cómo se juega</button><button id="v-ajustes" class="enlace" type="button">Ajustes</button></nav>
+    </div>
+    <form data-v="codigo" hidden>
+      <h2>Entrar a una sala</h2>
+      <label class="campo">Código de cinco letras<input id="codigo" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <p id="c-err" class="err" role="alert"></p>
+      <button class="et ambar grande" type="submit">Entrar</button>
+      <nav><button class="enlace volver" type="button">Volver</button></nav>
+    </form>
+    <div data-v="espera" hidden>
+      <h2 id="e-tit">Tocando la puerta</h2><p id="e-txt"></p><nav><button id="e-no" class="enlace" type="button">Cancelar</button></nav>
+    </div>
+    <p id="estado" role="status"></p>
+  </div>
+</main>
+
+<section id="hoja" class="velo" hidden>
+  <div class="libro" role="dialog" aria-modal="true">
+    <div data-h="pausa"><h2>Pausa</h2><p id="p-txt"></p><button id="seguir" class="et ambar grande" type="button">Seguir</button><div class="fila"><button id="p-copiar" class="et" type="button" hidden>Copiar enlace</button><button id="salir" class="et" type="button">Salir al menú</button></div></div>
+    <div data-h="ajustes"><h2>Ajustes</h2>
+      <label class="campo">Efectos<input id="a-fx" type="range" min="0" max="1" step=".05"></label>
+      <label class="campo">Música<input id="a-mus" type="range" min="0" max="1" step=".05"></label>
+      <label class="campo">Rapidez al mirar<input id="a-sen" type="range" min=".3" max="2.2" step=".1"></label>
+      <label class="campo">Calidad<select id="a-cal"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Baja, sin sombras</option></select></label>
+      <label class="campo casilla"><input id="a-inv" type="checkbox">Invertir arriba y abajo</label>
+      <label class="campo casilla"><input id="a-mov" type="checkbox">Quitar sacudidas de cámara</label>
+      <label class="campo casilla"><input id="a-tip" type="checkbox">Mostrar consejos</label></div>
+    <div data-h="ayuda"><h2>Cómo se juega</h2>
+      <div class="dos"><div><h3>Duende</h3><p>Conviértete en algo del local y quédate quieto. Ganas puntos por cada segundo escondido y muchos más por hacer travesuras cerca de un guardián.</p><dl id="ay-d"></dl><p>Quieto no se te nota nada, pero el aliento se acaba y te entra hipo. Suelto respiras, aunque tiemblas de vez en cuando.</p></div>
+      <div><h3>Guardián</h3><p>Tienes 25 segundos para memorizar el local. Después, busca lo que se movió, lo que tiembla o lo que ayer no estaba, y aspíralo.</p><dl id="ay-g"></dl><p>Aspirar algo inocente gasta energía. Sin energía, la aspiradora se atasca. Ojo: el viento también mueve cosas.</p></div></div>
+      <p>Dos rondas: en la segunda se cambian los papeles y el local. Se suman los puntos.</p></div>
+    <nav><button id="h-cerrar" class="enlace" type="button">Cerrar</button></nav>
+  </div>
+</section>
+
+<section id="final" hidden>
+  <p id="f-kao"></p><h2 id="f-tit"></h2><p id="f-sub"></p><ol id="f-lista"></ol><p id="f-sig"></p><button id="f-ya" class="et ambar" type="button">Otra partida</button><button id="f-salir" class="enlace" type="button">Salir al menú</button>
+</section>
+
+<div id="telon" class="cerrado"><div></div><div></div><p><b id="t-tit">Encendiendo las lámparas</b><span id="t-sub"></span></p></div>
+<noscript>Cosas Quietas necesita JavaScript.</noscript>
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
