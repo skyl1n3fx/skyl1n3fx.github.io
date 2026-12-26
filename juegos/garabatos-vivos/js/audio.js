@@ -1,0 +1,42 @@
+// Todo el sonido se sintetiza con WebAudio: rasgueo de lápiz, golpes de papel, silbato, xilófono de juguete.
+let ac = null, fxOut, muOut, noise, vol = 0.7, mus = 0.45, next = 0, beat = 0, mood = 'menu', rub = null;
+export function unlock() {
+  if (ac) { if (ac.state !== 'running') ac.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try { ac = new AC(); } catch { return; }
+  const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination); fxOut = ac.createGain(); fxOut.gain.value = vol; fxOut.connect(comp); muOut = ac.createGain(); muOut.gain.value = mus * 0.5; muOut.connect(comp);
+  noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.8; g.gain.value = 0; s.connect(f).connect(g).connect(fxOut); s.start(); rub = { f, g };
+  next = ac.currentTime + 0.1; setInterval(sequence, 60);
+}
+export const setVolume = v => { vol = v; if (fxOut) fxOut.gain.value = v; }, setMusic = v => { mus = v; if (muOut) muOut.gain.value = v * 0.5; }, setMood = m => { mood = m; };
+document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume().then(() => (next = ac.currentTime + 0.1)); });
+// Rasgueo continuo mientras se dibuja: más rápido, más fuerte y más agudo
+export function scratch(speed, tool = 0) { if (!rub) return; const t = ac.currentTime; rub.g.gain.setTargetAtTime(speed > 0 ? Math.min(0.3, 0.04 + speed * 0.0002) * [0.7, 0.5, 1.2, 0.9][tool] : 0, t, 0.02); rub.f.frequency.setTargetAtTime([3400, 5200, 1500, 900][tool] + Math.min(1400, speed), t, 0.03); }
+
+function burst(to, t, dur, a, b, q, gain, type = 'bandpass') { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, b), t + dur); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f).connect(g).connect(to); s.start(t, Math.random() * 0.6, dur + 0.03); }
+function tone(to, t, dur, a, b, gain, type = 'sine') { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, b), t + dur * 0.8); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g).connect(to); o.start(t); o.stop(t + dur + 0.03); }
+const xilo = (to, t, f, g) => { tone(to, t, 0.42, f, f, g); tone(to, t, 0.09, f * 3.9, f * 3.9, g * 0.5); }, hz = (n, b = 262) => b * 2 ** (n / 12);
+const S = {
+  jump(d, t, p) { tone(d, t, 0.17, 210 * p, 560 * p, 0.26, 'triangle'); burst(d, t, 0.06, 1800, 3800, 1, 0.12); }, land(d, t, p, f) { tone(d, t, 0.12, 150 * p, 62, 0.3 + f * 0.35); burst(d, t, 0.08, 900, 260, 0.7, 0.2 + f * 0.3, 'lowpass'); },
+  act(d, t, p) { burst(d, t, 0.16, 700, 3600, 1.1, 0.4); tone(d, t, 0.12, 320 * p, 180 * p, 0.14, 'square'); }, hit(d, t, p, f) { burst(d, t, 0.13, 3200, 260, 0.6, 1.1, 'lowpass'); tone(d, t, 0.22, 260 * p, 52, 0.7); tone(d, t + 0.02, 0.1, 900, 300, 0.18, 'square'); if (f > 0.6) burst(d, t + 0.05, 0.3, 900, 80, 0.5, 0.6, 'lowpass'); },
+  drop(d, t, p, f) { tone(d, t, 0.09, 700, 1500, 0.2); tone(d, t + 0.07, 0.13, 1050, 2100, 0.15); }, crack(d, t) { for (let i = 0; i < 6; i++) burst(d, t + i * 0.022, 0.07, 1800 + Math.random() * 2600, 600, 1.6, 0.55); tone(d, t, 0.2, 160, 60, 0.4); },
+  plop(d, t) { tone(d, t, 0.13, 380, 130, 0.22); burst(d, t, 0.1, 900, 300, 1, 0.16, 'lowpass'); }, tack(d, t, p) { tone(d, t, 0.32, 880 * p, 260 * p, 0.3, 'square'); xilo(d, t, 1980, 0.2); }, boing(d, t) { for (let i = 0; i < 5; i++) tone(d, t + i * 0.055, 0.09, 190 + i * 50, 330 + i * 80, 0.26 - i * 0.035, 'triangle'); },
+  bonk(d, t) { tone(d, t, 0.2, 520, 130, 0.5, 'triangle'); burst(d, t, 0.1, 1400, 300, 1, 0.5); }, fall(d, t, p) { tone(d, t, 0.6, 760 * p, 120, 0.24, 'triangle'); }, dunk(d, t) { burst(d, t, 0.36, 1900, 180, 0.6, 0.9, 'lowpass'); for (let i = 0; i < 4; i++) tone(d, t + 0.08 + i * 0.06, 0.07, 420 + i * 130, 700 + i * 130, 0.13); },
+  goal(d, t) { [0, 4, 7, 12, 16].forEach((s, i) => xilo(d, t + i * 0.07, hz(s, 523), 0.26)); }, ko(d, t) { tone(d, t, 0.5, 520, 70, 0.4, 'triangle'); burst(d, t + 0.32, 0.4, 700, 60, 0.5, 1, 'lowpass'); }, turn(d, t) { burst(d, t, 0.09, 2600, 1200, 1.4, 0.24); }, flap(d, t) { for (let i = 0; i < 3; i++) burst(d, t + i * 0.05, 0.06, 800, 1700, 0.8, 0.34); }, rip(d, t) { for (let i = 0; i < 7; i++) burst(d, t + i * 0.024, 0.05, 2400 + i * 260, 1700, 2, 0.34); },
+  pull(d, t, p, f) { if (f > 0.7) { tone(d, t, 0.15, 150 * p, 90, 0.5, 'triangle'); xilo(d, t, 784, 0.26); } else if (f > 0.2) tone(d, t, 0.14, 150 * p, 90, 0.4, 'triangle'); else { tone(d, t, 0.16, 210, 130, 0.22, 'sawtooth'); } },
+  metro(d, t, p, f) { xilo(d, t, f ? 988 : 659, 0.12); }, tick(d, t) { xilo(d, t, 523, 0.34); }, whistle(d, t) { for (const o of [0, 0.13]) { tone(d, t + o, 0.12, 2350, 2300, 0.18, 'square'); burst(d, t + o, 0.12, 2400, 2300, 6, 0.3); } tone(d, t + 0.27, 0.42, 2380, 2250, 0.2, 'square'); }, fin(d, t) { for (let i = 0; i < 16; i++) tone(d, t + i * 0.055, 0.07, i % 2 ? 1180 : 1320, i % 2 ? 1180 : 1320, 0.13, 'square'); },
+  ui(d, t) { burst(d, t, 0.05, 2600, 1500, 1.5, 0.3); tone(d, t, 0.06, 430, 610, 0.14, 'triangle'); }, stick(d, t) { tone(d, t, 0.08, 280, 170, 0.36); burst(d, t + 0.01, 0.05, 3200, 1400, 1.5, 0.26); }, no(d, t) { tone(d, t, 0.13, 210, 150, 0.22, 'triangle'); }, live(d, t) { [0, 3, 7, 10, 14].forEach((s, i) => { xilo(d, t + i * 0.06, hz(s, 392), 0.24); }); tone(d, t + 0.3, 0.3, 300, 900, 0.14, 'triangle'); }, erase(d, t) { for (let i = 0; i < 4; i++) burst(d, t + i * 0.05, 0.05, 1100 + (i % 2) * 500, 800, 1.2, 0.36); },
+  stamp(d, t) { burst(d, t, 0.1, 700, 120, 0.7, 1.1, 'lowpass'); tone(d, t, 0.13, 120, 50, 0.7); }, win(d, t) { [0, 4, 7, 12, 7, 12, 16, 19, 24].forEach((s, i) => { xilo(d, t + i * 0.11, hz(s), 0.28); xilo(d, t + i * 0.11, hz(s, 524), 0.14); }); }, meh(d, t) { [7, 6, 5, 0].forEach((s, i) => tone(d, t + i * 0.2, i === 3 ? 0.5 : 0.18, hz(s, 196), hz(s, 194), 0.26, 'triangle')); }, emote(d, t) { tone(d, t, 0.09, 480, 900, 0.18, 'triangle'); tone(d, t + 0.09, 0.11, 900, 660, 0.14, 'triangle'); },
+};
+const gap = {};
+// near: 1 al lado, 0 lejos; pitch: criaturas pesadas suenan graves
+export function play(name, { near = 1, pan = 0, pitch = 1, f = 0.5 } = {}) {
+  if (!ac || ac.state !== 'running' || near < 0.06 || !S[name]) return; const t = ac.currentTime; if (gap[name] > t - 0.035) return; gap[name] = t; const g = ac.createGain(), p = ac.createStereoPanner?.(); g.gain.value = near; if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p).connect(fxOut); } else g.connect(fxOut); S[name](g, t, pitch, f); setTimeout(() => g.disconnect(), 1600);
+}
+// Música: xilófono, contrabajo de goma y golpecitos de lápiz en la mesa
+const CH = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], MEL = [7, -1, 4, 7, 12, -1, 9, -1, 7, 4, -1, 2, 4, -1, 0, -1, 9, -1, 5, 9, 12, 14, 12, -1, 11, -1, 7, 11, 14, -1, 12, -1], MOODS = { menu: [0.2, 1], draw: [0.23, 0.55], trial: [0.145, 1.1], calm: [0.21, 0.8], none: [0.2, 0] };
+function sequence() {
+  if (!ac || ac.state !== 'running') return; const [step, g] = MOODS[mood] || MOODS.calm;
+  while (next < ac.currentTime + 0.16) { if (next < ac.currentTime - 0.3) next = ac.currentTime; const i = beat % 32, bar = Math.floor(beat / 8) % 4, c = CH[bar], t = next + (i % 2 ? step * 0.16 : 0); if (g > 0 && mus > 0) { if (i % 4 === 0) tone(muOut, t, 0.26, hz(c[0], 98), hz(c[0], 97), 0.5 * g, 'triangle'); if (i % 4 === 2) for (const n of c) tone(muOut, t, 0.09, hz(n, 262), hz(n, 262), 0.09 * g, 'triangle'); const rest = Math.floor(beat / 32) % 4 === 3 && mood !== 'trial'; if (MEL[i] >= 0 && !rest) xilo(muOut, t, hz(MEL[i] + (Math.floor(beat / 64) % 2 ? 0 : 0), 523), 0.17 * g); burst(muOut, t, 0.03, i % 4 === 2 ? 2100 : 3600, 1800, 2, (i % 4 === 2 ? 0.26 : 0.09) * g); if (mood === 'trial' && i % 8 === 4) burst(muOut, t, 0.09, 500, 180, 0.8, 0.5, 'lowpass'); } beat++; next += step; }
+}
