@@ -1,5 +1,6 @@
 // Mapas: piezas para levantarlos y los tres que acompañan al puerto. Mismo tamaño y mismos 8 objetos en todos.
 import { palafitos } from './maps-chiloe.js';
+import { mina } from './maps-mina.js';
 export const C = { rojo: 0xc8402b, teal: 0x1f7f8c, mostaza: 0xe9a92c, azul: 0x2c5fa3, rosa: 0xe58a8f, menta: 0x7dbb9a, crema: 0xf0e2c4, naranja: 0xe06f2b, piedra: 0xb9a78c, gris: 0x8d8f8e, madera: 0xb07a45, oscuro: 0x4a4f55 };
 
 export function kit() {
@@ -268,4 +269,5 @@ export const MAPS = [
   { name: 'Combate Naval de Iquique', line: 'La Esmeralda y el Huáscar, 21 de mayo de 1879', build: iquique },
   { name: 'Puente Alto', line: 'Feria, blocks y metro al pie de la cordillera', build: puenteAlto },
   { name: 'Palafitos', line: 'Casas sobre el agua, lluvia fina y bruma en Chiloé', build: () => palafitos(kit()) },
+  { name: 'La Mina', line: 'Galerías de cobre, faroles y una caverna enorme', build: () => mina(kit()) },
 ];

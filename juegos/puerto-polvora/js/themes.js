@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { BARRIO, MAPS } from './maps.js';
 import * as chiloe from './themes-chiloe.js';
+import * as mina from './themes-mina.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), dir = (x, y, z) => V(x, y, z).normalize();
 export const THEMES = {
@@ -27,7 +28,7 @@ export const THEMES = {
   },
 };
 // Mapas con archivo propio: se enganchan por nombre, sea cual sea su puesto en la lista
-const OWN = { Palafitos: chiloe };
+const OWN = { Palafitos: chiloe, 'La Mina': mina };
 for (const [i, m] of MAPS.entries()) if (OWN[m.name]) THEMES[i] = OWN[m.name].theme;
 
 export function sky(S, sun, uT) {
