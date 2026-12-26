@@ -9,6 +9,8 @@ import { FX } from './fx.js';
 import * as audio from './audio.js';
 import { localSession, openCode, quickMatch, newCode, validCode } from './net.js';
 import { Coach } from './coach.js';
+import { ICONS2, NADES, NADE_WAIT, GRENADE, DROP } from './arsenal.js';
+import { Volley, poseGun, buildThrow } from './arsenal3d.js';
 
 const $ = id => document.getElementById(id), body = document.body.classList;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, touch = matchMedia('(pointer:coarse)').matches;
@@ -19,9 +21,9 @@ const cfg = { sens: +store.get('sens', 1) || 1, vol: +store.get('vol', 0.6), mus
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 
 // Siluetas para el HUD, en un lienzo de 74x24
-const ICONS = ['M0 9h7l3-4h32v2h9v-1h21v3H51v2H40l-2 3h-3l3 9h-6l-4-9h-5l-3 7h-5l2-7h-6L0 16z', 'M0 9h8l4-3h26V4h36v5H60v3H40v-2h-9l-4 3h-5l-2 6h-5l1-6H8L0 17z', 'M0 10h9l3-3h8V5h-3V1h20v4h-4v2h13v1h28v2H44v2H27l-2 3h-3l-1 6h-5l1-7h-5L0 16z', 'M0 6h5l3-2h48l5-3 13 6-13 6-5-2H36l-1 9h-5V11h-7l-2 9h-5l1-9H5l-5 2z'];
+const ICONS = ['M0 9h7l3-4h32v2h9v-1h21v3H51v2H40l-2 3h-3l3 9h-6l-4-9h-5l-3 7h-5l2-7h-6L0 16z', 'M0 9h8l4-3h26V4h36v5H60v3H40v-2h-9l-4 3h-5l-2 6h-5l1-6H8L0 17z', 'M0 10h9l3-3h8V5h-3V1h20v4h-4v2h13v1h28v2H44v2H27l-2 3h-3l-1 6h-5l1-7h-5L0 16z', 'M0 6h5l3-2h48l5-3 13 6-13 6-5-2H36l-1 9h-5V11h-7l-2 9h-5l1-9H5l-5 2z', ...ICONS2];
 const icon = i => `<svg viewBox="0 0 74 24" aria-hidden="true"><path d="${ICONS[i]}"/></svg>`;
-$('slots').innerHTML = WEAPONS.map((w, i) => `<li data-i="${i}"><span>${i + 1} ${w.name}</span>${icon(i)}</li>`).join('');
+$('slots').innerHTML = WEAPONS.map((w, i) => `<li data-i="${i}" aria-label="${w.name}"><span>${i + 1} ${w.name}</span>${icon(i)}</li>`).join(''); $('nadei').innerHTML = $('tnadei').innerHTML = icon(GRENADE);
 
 // ---------- Escena ----------
 const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
@@ -35,13 +37,16 @@ const rig = new T.Group(); vscene.add(rig);
 const sleeve = new T.MeshStandardMaterial({ roughness: 0.75 }), glove = new T.MeshStandardMaterial({ color: 0xe0a57e, roughness: 0.7 });
 const guns = WEAPONS.map((_, i) => {
   const g = buildGun(i), hand = (x, y, z, rx, ry) => { const a = new T.Group(); const s = new T.Mesh(new T.BoxGeometry(0.095, 0.095, 0.34), sleeve), h = new T.Mesh(new T.BoxGeometry(0.078, 0.085, 0.11), glove); s.position.z = 0.24; h.position.z = 0.02; a.add(s, h); a.position.set(x, y, z); a.rotation.set(rx, ry, 0); g.add(a); return a; };
-  hand(0.005, -0.06, 0.05, 0.55, 0.25); const L = g.userData.left = hand(-0.02, i === 3 ? -0.05 : -0.01, i === 3 ? -0.34 : -0.42, 0.5, -0.55);
+  hand(0.005, -0.06, 0.05, 0.55, 0.25); const L = g.userData.left = hand(...(g.userData.hand || [-0.02, i === 3 ? -0.05 : -0.01, i === 3 ? -0.34 : -0.42, 0.5, -0.55]));
   g.userData.leftAt = L.position.clone(); g.scale.setScalar(0.8); g.visible = false; rig.add(g); return g;
 });
+const toss = buildThrow(sleeve, glove); rig.add(toss);
 const vflash = new T.Sprite(fx.flashMat.clone()); vflash.visible = false; vscene.add(vflash);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = vcam.aspect = w / h; cam.updateProjectionMatrix(); vcam.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
+// Arpones y granadas en vuelo
+const volley = new Volley({ scene, fx, world: () => world, foes: () => actors, hear: (n, p) => mode === 'play' && audio.play(n, where(p)), hit(v, p, head) { ses.send({ t: 'a', v, p: [r2(p.x), r2(p.y), r2(p.z)], head }); st.hits++; mark(false); audio.play(head ? 'head' : 'hit'); audio.play('tajo'); fx.hit(p, TINTS[who(v).c % TINTS.length], 12); actors.get(v).flash = 1; } });
 const makeItems = (world, scene) => world.pickups.map(p => {
   const g = new T.Group(), m = c => new T.MeshStandardMaterial({ color: c, roughness: 0.5 });
   const add = (w, h, d, c, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m(c)); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
@@ -54,22 +59,22 @@ const makeItems = (world, scene) => world.pickups.map(p => {
 function setMap(i) {
   if (i === mapId) return; mapId = i; world = theWorld(i);
   if (!stages[i]) { stages[i] = buildScene(world, scene); stages[i].items = makeItems(world, stages[i].root); }
-  stages.forEach((s, k) => (s.root.visible = k === i)); stage = stages[i]; items = stage.items; scene.fog = stage.fog; fx.setWorld(world);
+  stages.forEach((s, k) => (s.root.visible = k === i)); stage = stages[i]; items = stage.items; scene.fog = stage.fog; fx.setWorld(world); volley.clear();
   renderer.toneMappingExposure = stage.exposure; vkey.color.set(stage.key[0]); vkey.intensity = stage.key[1]; vfill.color.set(stage.fill[0]); vfill.intensity = stage.fill[1]; renderer.shadowMap.needsUpdate = true;
 }
 
 // ---------- Estado ----------
 let nextMap = 0, shieldT = 0, jitter = 0, lag = 0.1, ses = null, mode = 'menu', actors = new Map(), roster = [], myId = 0, clock = null, phase = 'play', left = 240, retry = null, nameNow = '';
 const me = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, slideLock: 0 };
-let yaw = 0, pitch = 0, hp = 100, alive = false, life = 0, w = 0, ammo, rockets, cool = 0, reload = 0, ads = 0, bloom = 0, recoil = 0, kickP = 0, eyeY = 1.6, drawT = 0, killer = 0, deadAt = 0, sendT = 0, shake = 0, bobT = 0, swayX = 0, swayY = 0, multi = 0, multiAt = -9, roll = 0, punch = 0, loads = 0, pumpT = 0, foe = false, trophy = null, fiestaT = 0, endAt = 0, asked = false, now = 0, hurtA = 0, stepT = 0, lastW = 1;
+let yaw = 0, pitch = 0, hp = 100, alive = false, life = 0, w = 0, ammo, rockets, cool = 0, reload = 0, ads = 0, bloom = 0, recoil = 0, kickP = 0, eyeY = 1.6, drawT = 0, killer = 0, deadAt = 0, sendT = 0, shake = 0, bobT = 0, swayX = 0, swayY = 0, multi = 0, multiAt = -9, roll = 0, punch = 0, loads = 0, pumpT = 0, foe = false, trophy = null, fiestaT = 0, endAt = 0, asked = false, now = 0, hurtA = 0, stepT = 0, lastW = 1, nades = NADES, nadeT = 0, tossT = 0, slash = 0, slashT = 0, lungeT = 0, cutting = false;
 const keys = new Set(), ctl = { fire: false, ads: false, jump: false, slide: false, mx: 0, my: 0, tapped: false };
 const paused = () => body.contains('paused'), held = () => paused() || body.contains('click');
-let st; const fresh = () => (st = { shots: 0, hits: 0, heads: 0, dmg: 0, best: 0, by: [0, 0, 0, 0], from: left }); fresh();
-const refill = () => { ammo = WEAPONS.map(x => x.mag); rockets = 3; }; refill();
+let st; const fresh = () => (st = { shots: 0, hits: 0, heads: 0, dmg: 0, best: 0, by: Array(9).fill(0), from: left }); fresh();
+const refill = () => { ammo = WEAPONS.map(x => x.mag); rockets = 3; nades = NADES; nadeT = slashT = 0; cutting = false; }; refill();
 
 const coach = new Coach($('coach'), { touch, sound: () => audio.play('ok'), finished: () => store.set('tut', '1') });
 function useSession(s, m) {
-  ses?.close(); for (const a of actors.values()) a.dispose(); actors.clear(); fx.rockets.slice().forEach(r => fx.drop(r));
+  ses?.close(); for (const a of actors.values()) a.dispose(); actors.clear(); fx.rockets.slice().forEach(r => fx.drop(r)); volley.clear();
   ses = s; mode = m; clock = null; jitter = 0; lag = 0.1; roster = []; myId = 0; phase = 'play'; alive = false; items.forEach(i => (i.on = true)); $('feed').replaceChildren();
   s.onmsg = onmsg; s.start();
   body.toggle('menu', m === 'menu'); body.toggle('play', m === 'play'); body.remove('over', 'scores', 'paused', 'ads', 'scoped', 'relay', 'fin', 'click'); podium(null); fresh(); coach.stop(); note('');
@@ -103,9 +108,11 @@ function onmsg(m) {
     case 'fix': if (m.life === life && alive) Object.assign(me, { x: m.s[0], y: m.s[1], z: m.s[2], vx: 0, vz: 0 }); break;
     case 'ready': $('againn').textContent = m.of > 1 ? `${m.n} de ${m.of} listos` : ''; break;
     case 'x': if (m.id !== myId) blast(new T.Vector3(...m.p), m.id); break;
+    case 'g': if (m.id !== myId) { const p = new T.Vector3(...m.o); volley.nade(m.id, p, { x: m.d[0], y: m.d[1], z: m.d[2] }); if (mode === 'play') audio.play('lanza', where(p)); } break;
+    case 'gx': { const p = new T.Vector3(...m.p); volley.boom(m.id); fx.boom(p); if (mode === 'play') audio.play('boom', where(p)); boomShake(p); break; }
     case 'dmg': damaged(m); break;
     case 'kill': killed(m); break;
-    case 'item': if (!items[m.i]) break; items[m.i].on = m.on; if (!m.on && m.id === myId) { audio.play('item'); if (items[m.i].type === 'rk') { rockets = Math.min(MAX_ROCKETS, rockets + 3); note('+3 cohetes'); } else note('+50 de vida'); } break;
+    case 'item': if (!items[m.i]) break; items[m.i].on = m.on; if (!m.on && m.id === myId) { audio.play('item'); if (items[m.i].type === 'rk') { rockets = Math.min(MAX_ROCKETS, rockets + 3); nades = NADES; note('+3 cohetes', 'y granadas al completo'); } else note('+50 de vida'); } break;
     case 'phase': phase = m.phase; left = m.left; if (phase === 'play') setMap(m.map); else nextMap = m.map; setRoster(m.roster); if (phase === 'end') endRound(); else { body.remove('scores', 'fin'); podium(null); fresh(); m.items?.forEach((v, i) => items[i] && (items[i].on = v)); if (mode === 'play') { m.who && m.who !== myId ? note('¡A pelear!', `Llegó ${who(m.who).name}, ronda nueva`) : note(MAPS[mapId].name, MAPS[mapId].line); audio.play('ok'); } } break;
   }
 }
@@ -117,7 +124,10 @@ function blast(p, id) { fx.explode(id, p); if (mode === 'play') audio.play('boom
 
 function remoteFire(m) {
   const a = actors.get(m.id); if (!a || !a.root.visible) return;
-  a.w = m.w; a.root.updateMatrixWorld(true); const from = a.muzzle(new T.Vector3()); a.rec = 1; a.shieldT = 0; fx.flash(from, m.w === 0 ? 0.7 : 1.2);
+  a.w = m.w; a.root.updateMatrixWorld(true); const from = a.muzzle(new T.Vector3()); a.rec = 1; a.shieldT = 0;
+  if (m.w === 7) { a.rec = 3.2; if (mode === 'play') audio.play('corte', where(from)); return; }
+  if (m.w === 6) { const d = m.e[0]; if (mode === 'play') audio.play('shot6', where(from)); volley.bolt(m.id, { x: a.pos.x, y: a.pos.y + (a.fl & 1 ? 0.95 : 1.6), z: a.pos.z }, from, { x: d[0], y: d[1], z: d[2] }); return; }
+  fx.flash(from, m.w === 0 || m.w === 5 ? 0.7 : 1.2);
   if (mode === 'play') audio.play('shot' + m.w, where(from));
   if (m.w === 3) { const d = m.e[0]; fx.rocket(m.id, from, { x: d[0], y: d[1], z: d[2] }); return; }
   let near = 9; for (const e of m.e) { const p = new T.Vector3(...e); fx.tracer(from, p); surface(from, p); near = Math.min(near, toSegment(cam.position, from, p)); if (mode === 'play' && Math.random() < 0.4 / m.e.length && p.distanceTo(cam.position) < 14) audio.play('ping', where(p)); }
@@ -126,13 +136,13 @@ function remoteFire(m) {
 function surface(from, p) { tmp.copy(p).sub(from); const l = tmp.length(); tmp.divideScalar(l || 1); const h = world.raycast(from, tmp, l + 0.3); if (h && h.t > l - 0.3) fx.impact(p, h); }
 
 function damaged(m) {
-  const a = actors.get(m.v); if (a) a.flash = 1;
+  const a = actors.get(m.v); if (a) a.flash = 1; if (m.w === 6 && m.by !== myId) volley.landed(m.by, a ? a.pos : cam.position); if (m.w === 7 && mode === 'play' && m.by !== myId) audio.play('tajo', where(a ? a.pos : cam.position));
   if (m.v === myId) {
     hp -= m.d; hurtA = Math.min(1, hurtA + m.d / 45); shake = Math.min(1, shake + m.d / 160); audio.play('hurt');
     if (m.k && !(m.by === myId && m.w === 3)) { me.vx += m.k[0]; me.vy += m.k[1]; me.vz += m.k[2]; me.ground = false; }
     const by = actors.get(m.by); if (by) { const i = document.createElement('i'); i.style.transform = `rotate(${yaw - Math.atan2(me.x - by.pos.x, me.z - by.pos.z)}rad)`; $('dirs').append(i); setTimeout(() => (i.style.opacity = 0), 500); setTimeout(() => i.remove(), 1200); }
   } else if (m.by === myId && a && mode === 'play') {
-    st.dmg += m.d; if (m.w === 3) { if (st.boom !== st.shots) { st.boom = st.shots; st.hits++; } mark(false); audio.play('hit'); }
+    st.dmg += m.d; if (m.w === 3) { if (st.boom !== st.shots) { st.boom = st.shots; st.hits++; } mark(false); audio.play('hit'); } else if (m.w === GRENADE) { mark(false); audio.play('hit'); }
     tmp.copy(a.pos); tmp.y += 1.9; tmp.project(cam); if (tmp.z > 1) return;
     const b = document.createElement('b'); b.textContent = m.d; if (m.head) b.className = 'head'; b.style.left = (tmp.x * 50 + 50 + (Math.random() - 0.5) * 4) + '%'; b.style.top = (50 - tmp.y * 50) + '%'; $('nums').append(b); setTimeout(() => b.remove(), 700);
   }
@@ -142,7 +152,7 @@ function killed(m) {
   if (mode !== 'play') return;
   const li = document.createElement('li'), s = t => { const e = document.createElement('span'); e.textContent = t; return e; };
   if (m.by === myId || m.v === myId) li.className = 'me';
-  if (m.by !== m.v) li.append(s(who(m.by).name)); li.insertAdjacentHTML('beforeend', icon(WEAPONS[m.w] ? m.w : 0)); if (m.head) li.insertAdjacentHTML('beforeend', '<em>a la cabeza</em>'); li.append(s(who(m.v).name));
+  if (m.by !== m.v) li.append(s(who(m.by).name)); li.insertAdjacentHTML('beforeend', icon(ICONS[m.w] ? m.w : 0)); if (m.head) li.insertAdjacentHTML('beforeend', '<em>a la cabeza</em>'); li.append(s(who(m.v).name));
   $('feed').prepend(li); while ($('feed').children.length > 5) $('feed').lastChild.remove(); setTimeout(() => li.remove(), 6000);
   if (m.v === myId) { alive = false; killer = m.by; deadAt = now; ctl.fire = false; body.add('over'); body.remove('ads', 'scoped'); audio.play('dead'); $('deadt').textContent = m.by === myId ? 'Te volaste solo' : `Te eliminó ${who(m.by).name}`; $('tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)]; }
   else if (m.by === myId) {
@@ -159,7 +169,7 @@ function drawBoard() {
   $('rows').replaceChildren(...l.map(p => { const tr = document.createElement('tr'); if (p.id === myId) tr.className = 'me'; tr.style.setProperty('--c', TINTS[p.c % TINTS.length]); for (const v of [p.name, p.k, p.d]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); } if (p.bot) { const s = document.createElement('small'); s.textContent = ' bot'; tr.firstChild.append(s); } return tr; }));
   const i = l.findIndex(p => p.id === myId); if (i >= 0) { $('rank').textContent = `${i + 1}.º con ${l[i].k}`; const o = l[i ? 0 : 1]; $('lead').textContent = o ? `${o.name} ${o.k}` : ''; }
 }
-const TIPS = ['Un cohete a los pies te hace saltar más alto.', 'Cada baja te devuelve 25 de vida.', 'Deslizarte por una esquina te hace difícil de acertar.', 'Las cajas blancas curan 50 y vuelven a los 18 segundos.', 'Si no te dan en cinco segundos, la vida se recupera sola.', 'La escopeta manda dentro de las bodegas.', 'Disparar te quita el escudo al volver.', 'Correr en zigzag despista a los bots.', 'El francotirador solo es certero con la mira puesta.'];
+const TIPS = ['Un cohete a los pies te hace saltar más alto.', 'Cada baja te devuelve 25 de vida.', 'Deslizarte por una esquina te hace difícil de acertar.', 'Las cajas blancas curan 50 y vuelven a los 18 segundos.', 'Si no te dan en cinco segundos, la vida se recupera sola.', 'La escopeta manda dentro de las bodegas.', 'Disparar te quita el escudo al volver.', 'Correr en zigzag despista a los bots.', 'El francotirador solo es certero con la mira puesta.', 'El corvo por la espalda mata de un tajo.', 'El arpón cae con la distancia: cada raya de la mira son diez metros.', 'Con el subfusil y el corvo se corre más rápido.', 'Una granada rebota: úsala para doblar la esquina antes que tú.', 'El revólver a la cabeza deja a cualquiera a un suspiro.'];
 function podium(p) { // quien gana celebra delante de la cámara; si eres tú, se dibuja tu personaje
   if (trophy) { trophy.a.cheer = false; if (trophy.own) trophy.a.dispose(); trophy = null; } if (!p) return;
   const own = p.id === myId, a = own ? new Actor(p, scene) : actors.get(p.id); if (!a) return;
@@ -168,7 +178,7 @@ function podium(p) { // quien gana celebra delante de la cámara; si eres tú, s
 }
 function nickname(p) { // un apodo según cómo jugaste
   const acc = st.hits / Math.max(1, st.shots);
-  return st.best >= 6 ? 'Temporal del norte' : st.heads >= 4 ? 'Peluquería del cerro' : st.by[3] >= 4 ? 'Fuegos artificiales' : st.by[1] >= 4 ? 'Portería del muelle' : st.by[2] >= 4 ? 'Vigía del faro' : acc > 0.42 && st.shots > 20 ? 'Ojo de gaviota' : p.d >= 10 ? 'Carnada de jaiba' : p.k >= 10 ? 'Capitanía del puerto' : st.shots > 250 && acc < 0.15 ? 'Espantapájaros' : p.k ? 'Marinería de cubierta' : 'Turista con maleta';
+  return st.best >= 6 ? 'Temporal del norte' : st.heads >= 4 ? 'Peluquería del cerro' : st.by[3] >= 4 ? 'Fuegos artificiales' : st.by[1] >= 4 ? 'Portería del muelle' : st.by[2] >= 4 ? 'Vigía del faro' : st.by[7] >= 3 ? 'Filo de la caleta' : st.by[GRENADE] >= 3 ? 'Lluvia de piñas' : st.by[6] >= 4 ? 'Pesca mayor' : acc > 0.42 && st.shots > 20 ? 'Ojo de gaviota' : p.d >= 10 ? 'Carnada de jaiba' : p.k >= 10 ? 'Capitanía del puerto' : st.shots > 250 && acc < 0.15 ? 'Espantapájaros' : p.k ? 'Marinería de cubierta' : 'Turista con maleta';
 }
 function endRound() {
   if (mode !== 'play') return; const l = ranked(), p = who(myId), win = l[0]?.id === myId && p.k > 0, best = +store.get('best', 0) || 0, rec = p.k > best; if (rec) store.set('best', p.k);
@@ -182,22 +192,24 @@ function endRound() {
 function again() { if (phase !== 'end' || asked || mode !== 'play' || performance.now() - endAt < 900) return; asked = true; $('again').disabled = true; $('againt').textContent = 'Esperando a los demás'; ses.send({ t: 'go' }); audio.play('ok'); }
 
 // ---------- Armas propias ----------
-function arm(i, quiet) { if (!WEAPONS[i]) return; if (i !== w) { lastW = w; if (coach.s && !quiet) coach.s.swaps++; } else if (!quiet) return; w = i; pumpT = 0; $('cross').dataset.w = i; reload = 0; drawT = 0.28; cool = Math.max(cool, 0.22); if (!quiet) audio.play('swap'); [...$('slots').children].forEach((e, k) => e.classList.toggle('on', k === i)); }
-function startReload() { const W = WEAPONS[w]; if (reload || ammo[w] >= W.mag || !alive || (W.rocket && rockets <= 0)) return; reload = W.reload; loads = 0; audio.play('reload'); }
+let slotsT = 0; // la lista entera se ve unos segundos al cambiar; después queda solo el arma en mano
+function arm(i, quiet) { if (!WEAPONS[i]) return; if (i !== w) { lastW = w; cutting = false; slashT = 0; if (coach.s && !quiet) coach.s.swaps++; } else if (!quiet) return; w = i; pumpT = 0; $('cross').dataset.w = i; reload = 0; drawT = 0.28; cool = Math.max(cool, 0.22); if (!quiet) audio.play('swap'); [...$('slots').children].forEach((e, k) => e.classList.toggle('on', k === i)); $('slots').classList.add('show'); clearTimeout(slotsT); slotsT = setTimeout(() => $('slots').classList.remove('show'), 3500); }
+function startReload() { const W = WEAPONS[w]; if (reload || ammo[w] >= W.mag || W.melee || !alive || (W.rocket && rockets <= 0)) return; reload = W.reload; loads = 0; audio.play('reload'); }
 // Dispersión real del próximo tiro, en radianes: la usan la bala y la mira
-function spreadNow() { const W = WEAPONS[w]; return (W.spread + (W.ads - W.spread) * ads) * (w === 1 ? 1 : 1 + (Math.hypot(me.vx, me.vz) / 8.2 * 0.5 + (me.ground ? 0 : 0.8)) * (1 - ads * 0.6)) + (w === 1 ? 0 : bloom) * 0.02 * (1 - ads * 0.65); }
+function spreadNow() { const W = WEAPONS[w]; return (W.spread + (W.ads - W.spread) * ads) * (w === 1 || W.mob ? 1 : 1 + (Math.hypot(me.vx, me.vz) / 8.2 * 0.5 + (me.ground ? 0 : 0.8)) * (1 - ads * 0.6)) + (w === 1 ? 0 : bloom) * 0.02 * (1 - ads * 0.65); }
 const aim = new T.Vector3();
 function fire() {
   const W = WEAPONS[w]; if (reload || cool > 0 || phase !== 'play') return;
   if (ammo[w] <= 0) { if (W.rocket && rockets <= 0) { if (ctl.tapped) { audio.play('empty'); note('Sin cohetes', 'Busca las cajas verdes'); } } else startReload(); ctl.tapped = false; return; }
-  if (!W.auto && !ctl.tapped) return; ctl.tapped = false;
+  if (!W.auto && !ctl.tapped) return; ctl.tapped = false; if (W.melee) return stab(W);
   ammo[w]--; cool = W.delay; recoil = 1;
   const d0 = dirOf(yaw, pitch + kickP), eye = { x: cam.position.x, y: cam.position.y, z: cam.position.z };
-  const sp = spreadNow(); st.shots++; shieldT = 0; if (coach.s) coach.s.shots++; roll += (Math.random() < 0.5 ? -1 : 1) * [0.012, 0.05, 0.04, 0.05][w]; punch = calm ? 0 : Math.max(punch, [0.12, 0.8, 0.9, 0.7][w]);
+  const sp = spreadNow(); st.shots++; shieldT = 0; if (coach.s) coach.s.shots++; roll += (Math.random() < 0.5 ? -1 : 1) * [0.012, 0.05, 0.04, 0.05, 0.035, 0.008, 0.015][w]; punch = calm ? 0 : Math.max(punch, [0.12, 0.8, 0.9, 0.7, 0.6, 0.08, 0.35][w]);
   bloom = Math.min(1, bloom + (W.auto ? 0.13 : 0.4)); kickP += W.kick * (1 - ads * 0.35); yaw += (Math.random() - 0.5) * W.kick * 0.5; if (!calm) shake = Math.min(1, shake + W.kick * 2.4);
-  audio.play('shot' + w); if (ammo[w] < W.mag * 0.25 && w < 1) audio.play('empty'); vflash.visible = true; vflash.material.opacity = 1; vflash.scale.setScalar([0.42, 0.75, 0.6, 0.7][w]); vflash.material.rotation = Math.random() * 6; fx.light.position.copy(cam.position); fx.light.intensity = 18;
+  audio.play('shot' + w); if (ammo[w] < W.mag * 0.25 && W.auto) audio.play('empty'); vflash.visible = !W.bolt; vflash.material.opacity = 1; vflash.scale.setScalar([0.42, 0.75, 0.6, 0.7, 0.62, 0.34, 0.1][w]); vflash.material.rotation = Math.random() * 6; fx.light.position.copy(cam.position); fx.light.intensity = W.bolt ? 0 : 18;
   const g = guns[w], tip = tmp.set(0, 0.08, -g.userData.tip); g.localToWorld(tip); vflash.position.copy(tip);
   const from = aim.set(tip.x * 0.9, tip.y * 0.9, tip.z).applyQuaternion(cam.quaternion).add(cam.position).clone();
+  if (W.bolt) { volley.bolt(myId, eye, from, d0, true); ses.send({ t: 'f', w, e: [[r3(d0.x), r3(d0.y), r3(d0.z)]] }); cool = 0.3; startReload(); return; } // la recarga marca el ritmo
   if (W.rocket) {
     const start = new T.Vector3(eye.x + d0.x * 0.5, eye.y + d0.y * 0.5 - 0.05, eye.z + d0.z * 0.5), r = fx.rocket(myId, start, d0);
     ses.send({ t: 'f', w, e: [[r3(d0.x), r3(d0.y), r3(d0.z)]] });
@@ -216,10 +228,25 @@ function fire() {
     const p = new T.Vector3(eye.x + d.x * t, eye.y + d.y * t, eye.z + d.z * t); ends.push([r2(p.x), r2(p.y), r2(p.z)]); if (W.pellets === 1 || i % 2) fx.tracer(from, p);
     if (hit !== null) { const h = hits.get(hit) || { d: 0, head: false }; h.d += W.dmg * (head ? W.head : 1) * falloff(W, t); h.head ||= head; hits.set(hit, h); fx.hit(p, TINTS[who(hit).c % TINTS.length]); actors.get(hit).flash = 1; } else if (wall) fx.impact(p, wall);
   }
-  if (w === 0) fx.shell(from.clone().addScaledVector(tmp.set(d0.x, d0.y, d0.z), -0.4), d0); else { pumpT = w === 1 ? 0.4 : 0.62; fx.puff(from, d0, w === 1 ? 7 : 4, w === 1 ? 0.05 : 0.035); }
+  if (w === 4) fx.puff(from, d0, 5, 0.04); else if (W.auto) fx.shell(from.clone().addScaledVector(tmp.set(d0.x, d0.y, d0.z), -0.4), d0); else { pumpT = w === 1 ? 0.4 : 0.62; fx.puff(from, d0, w === 1 ? 7 : 4, w === 1 ? 0.05 : 0.035); }
   ses.send({ t: 'f', w, e: ends });
   if (hits.size) st.hits++;
   for (const [v, h] of hits) { ses.send({ t: 'h', w, v, d: r2(h.d), head: h.head }); mark(false); audio.play(h.head ? 'head' : 'hit'); }
+}
+// Corvo: paso adelante y tajo. El golpe cuenta mientras la hoja cruza, no solo en el instante del clic
+function stab(W) {
+  const s = Math.sin(yaw), c = Math.cos(yaw); cool = W.delay; slash = slashT = 0.36; cutting = true; shieldT = 0; st.shots++; if (coach.s) coach.s.shots++; audio.play('corte'); roll += calm ? 0 : 0.03;
+  if (lungeT <= 0 && me.ground) { lungeT = 1.3; me.sliding = 0; me.vx = -s * 12.5; me.vz = -c * 12.5; me.vy = 2.6; me.ground = false; }
+  const d = dirOf(yaw, pitch), o = cam.position, h = world.raycast(o, d, W.reach), t = h ? h.t : W.reach; ses.send({ t: 'f', w, e: [[r2(o.x + d.x * t), r2(o.y + d.y * t), r2(o.z + d.z * t)]] });
+}
+function cut(W) {
+  const age = slash - slashT; if (age < 0.05) return; if (age > 0.27) { cutting = false; const d = dirOf(yaw, pitch), h = world.raycast(cam.position, d, 1.9); if (h) { tmp.set(d.x, d.y, d.z).multiplyScalar(h.t).add(cam.position); fx.impact(tmp, h); audio.play('ping', where(tmp)); } return; }
+  let best = null, bd = W.reach; for (const [id, a] of actors) if (a.alive) { const x = a.pos.x - me.x, z = a.pos.z - me.z, l = Math.hypot(x, z), front = (-Math.sin(yaw) * x - Math.cos(yaw) * z) / (l || 1); if (l < bd && front > 0.72 && Math.abs(a.pos.y - me.y) < 1.6 && world.clear(cam.position, { x: a.pos.x, y: a.pos.y + heightOf(a.fl & 1) * 0.6, z: a.pos.z })) { bd = l; best = id; } }
+  if (best === null) return; cutting = false; st.hits++; const a = actors.get(best); a.flash = 1; ses.send({ t: 'h', w, v: best, d: W.dmg, head: false }); mark(false); audio.play('tajo'); audio.play('hit'); fx.hit(tmp.set(a.pos.x, a.pos.y + 1.2, a.pos.z), TINTS[who(best).c % TINTS.length], 12); if (!calm) shake = Math.min(1, shake + 0.25);
+}
+function throwNade() {
+  if (!alive || phase !== 'play' || held() || body.contains('relay') || nadeT > 0) return; if (nades < 1) { audio.play('empty'); note('Sin granadas', 'Las cajas verdes traen más'); return; }
+  nades--; nadeT = NADE_WAIT; tossT = 1; shieldT = 0; if (coach.s) coach.s.nades++; const d = dirOf(yaw, pitch), o = cam.position; audio.play('lanza'); volley.nade(myId, { x: o.x, y: o.y, z: o.z }, d); ses.send({ t: 'g', d: [r3(d.x), r3(d.y), r3(d.z)] });
 }
 function detonate(p) {
   ses.send({ t: 'x', p: [r2(p.x), r2(p.y), r2(p.z)] }); blast(p, myId);
@@ -243,12 +270,12 @@ function look(dx, dy, k) { if (!alive || phase === 'end') return; const z = cam.
 addEventListener('mousedown', e => { audio.unlock(); if (touch || mode !== 'play' || paused() || e.target.closest('button,input')) return; if (phase === 'end') { if (document.pointerLockElement) again(); else lock(); return; } if (!document.pointerLockElement) { lock(); if (body.contains('click') || e.target.closest('#click')) return; } if (e.button === 0) ctl.fire = ctl.tapped = true; if (e.button === 2) ctl.ads = true; });
 addEventListener('mouseup', e => { if (e.button === 0) ctl.fire = false; if (e.button === 2) ctl.ads = false; });
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('wheel', e => { if (mode === 'play' && !paused()) arm((w + (e.deltaY > 0 ? 1 : 3)) % 4); }, { passive: true });
+addEventListener('wheel', e => { if (mode === 'play' && !paused()) arm((w + (e.deltaY > 0 ? 1 : WEAPONS.length - 1)) % WEAPONS.length); }, { passive: true });
 addEventListener('keydown', e => {
   if (mode !== 'play') return; if (e.code === 'Tab') { e.preventDefault(); if (phase === 'play') { $('boardt').textContent = 'Marcador'; body.add('scores'); } return; }
   if (e.code === 'Escape' && !document.pointerLockElement && !e.repeat) return pause(!paused());
   if (paused()) return; if (phase === 'end' && !e.repeat && /Enter/.test(e.code)) again(); if (e.code === 'KeyL' && ses.code) copy(); if (/^(Space|Arrow|Control)/.test(e.code)) e.preventDefault(); keys.add(e.code);
-  if (/^Digit[1-4]$/.test(e.code)) arm(+e.code[5] - 1); if (e.code === 'KeyR') startReload(); if (e.code === 'KeyQ') arm(lastW);
+  if (/^Digit[1-8]$/.test(e.code)) arm(+e.code[5] - 1); if (e.code === 'KeyG' && !e.repeat) throwNade(); if (e.code === 'KeyR') startReload(); if (e.code === 'KeyQ') arm(lastW);
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Tab' && phase === 'play') body.remove('scores'); });
 addEventListener('blur', () => { keys.clear(); ctl.fire = ctl.ads = false; if (phase === 'play') body.remove('scores'); });
@@ -262,7 +289,7 @@ if (touch) {
   hold('tfire', e => { ctl.fire = ctl.tapped = true; if (lid === null) { lid = e.pointerId; lx = e.clientX; ly = e.clientY; } $('tfire').dataset.p = e.pointerId; }, e => { if (+$('tfire').dataset.p === e.pointerId) ctl.fire = false; });
   hold('tjump', e => { ctl.jump = true; $('tjump').dataset.p = e.pointerId; }, e => { if (+$('tjump').dataset.p === e.pointerId) ctl.jump = false; });
   hold('tslide', e => { ctl.slide = true; $('tslide').dataset.p = e.pointerId; }, e => { if (+$('tslide').dataset.p === e.pointerId) ctl.slide = false; });
-  hold('tads', () => (ctl.ads = !ctl.ads)); hold('treload', startReload); hold('tmenu', () => pause(true)); $('slots').addEventListener('pointerdown', e => { const l = e.target.closest('li'); if (l) arm(+l.dataset.i); });
+  hold('tads', () => (ctl.ads = !ctl.ads)); hold('treload', startReload); hold('tnade', throwNade); hold('tmenu', () => pause(true)); $('slots').addEventListener('pointerdown', e => { const l = e.target.closest('li'); if (l) arm(+l.dataset.i); });
 }
 
 // ---------- Menú ----------
@@ -311,16 +338,17 @@ function control(dt) {
   const on = alive && phase === 'play' && !held() && !body.contains('relay'), k = c => keys.has(c);
   let x = ctl.mx + (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft')), z = ctl.my + (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown'));
   if (!on) x = z = 0; const l = Math.max(1, Math.hypot(x, z)); x /= l; z /= l;
-  const W = WEAPONS[w], slow = 1 - ads * 0.42, s = Math.sin(yaw), c = Math.cos(yaw), wasAir = !me.ground, vy = me.vy, wasSlide = me.sliding > 0;
+  const W = WEAPONS[w], slow = (1 - ads * 0.42) * (W.mob || 1), s = Math.sin(yaw), c = Math.cos(yaw), wasAir = !me.ground, vy = me.vy, wasSlide = me.sliding > 0;
   if (alive) world.move(me, { x: (c * x - s * z) * slow, z: (-s * x - c * z) * slow }, on && (k('Space') || ctl.jump), on && (k('ShiftLeft') || k('ShiftRight') || k('KeyC') || ctl.slide), dt);
   if (wasAir && me.ground && vy < -6) { audio.play('land'); recoil = Math.max(recoil, 0.3); } if (!wasSlide && me.sliding) audio.play('slide');
   if (coach.s && alive) { coach.s.walked += Math.hypot(me.vx, me.vz) * dt; if (ads > 0.6) coach.s.aimed += dt; if (me.sliding) coach.s.slid = true; if (!wasAir && me.vy > 6) coach.s.jumps++; }
   const v = Math.hypot(me.vx, me.vz); if (me.ground && !me.sliding && v > 2) { stepT += v * dt; bobT += v * dt; if (stepT > 2.5) { stepT = 0; audio.play('step'); } }
+  nadeT -= dt; lungeT -= dt; tossT = Math.max(0, tossT - dt * 2.6); slashT = Math.max(0, slashT - dt); if (cutting) on ? cut(W) : (cutting = false);
   cool -= dt; bloom = Math.max(0, bloom - dt * 2.4); kickP *= Math.exp(-dt * 9); recoil *= Math.exp(-dt * 13); drawT = Math.max(0, drawT - dt);
   if (pumpT && (pumpT -= dt) <= 0) { pumpT = 0; tmp.set(0.16, -0.12, -0.45).applyQuaternion(cam.quaternion).add(cam.position); w === 1 ? fx.shell(tmp, dirOf(yaw, pitch), 0.026, 0xc8402b) : fx.shell(tmp, dirOf(yaw, pitch), 0.02); }
-  if (reload && w === 1 && loads < 4 && 1 - reload / W.reload > 0.16 + loads * 0.17) { loads++; audio.play('load'); }
+  if (reload && (w === 1 || w === 4) && loads < 4 && 1 - reload / W.reload > 0.16 + loads * 0.17) { loads++; audio.play('load'); }
   if (reload && (reload -= dt) <= 0) { reload = 0; if (W.rocket) { rockets--; ammo[w] = 1; } else ammo[w] = W.mag; audio.play('reload2'); }
-  const want = on && ctl.ads && !reload && !drawT ? 1 : 0; ads += (want - ads) * Math.min(1, dt * 15);
+  const want = on && ctl.ads && !reload && !drawT && !W.melee ? 1 : 0; ads += (want - ads) * Math.min(1, dt * 15);
   sight(on, dt);
   if (on && ctl.fire) fire(); else if (on && !reload && ammo[w] === 0) startReload(); if (!ctl.fire) ctl.tapped = false;
   if ((sendT += dt) > 1 / 30) { sendT = 0; if (alive) ses.send({ t: 's', life, s: [r2(me.x), r2(me.y), r2(me.z), r3(yaw % 6.283185), r3(pitch), w, (me.sliding ? 1 : 0) | (me.ground ? 2 : 0) | (ads > 0.5 ? 4 : 0)] }); }
@@ -358,12 +386,13 @@ function view(dt) {
   body.toggle('ads', ads > 0.5); body.toggle('scoped', scoped);
   // Arma en primera persona
   rig.visible = alive && !scoped && phase === 'play'; guns.forEach((g, i) => (g.visible = i === w)); const g = guns[w], u = g.userData; swayX *= Math.exp(-dt * 9); swayY *= Math.exp(-dt * 9);
-  const hipX = 0.2, hipY = w === 3 ? -0.2 : -0.215, adsY = [-0.141, -0.1, -0.124, -0.18][w], draw = drawT / 0.28, rk = reload ? 1 - reload / W.reload : 0, dip = reload ? Math.sin(Math.min(1, rk * 1.15) * Math.PI) : 0;
-  g.position.set(hipX * (1 - ads) + bx * 1.6 - swayX * (1 - ads * 0.7), hipY + (adsY - hipY) * ads - by * 0.9 + swayY * (1 - ads * 0.7) - draw * 0.3 - dip * 0.1, -0.42 + ads * 0.1 + recoil * [0.05, 0.12, 0.12, 0.14][w]);
-  g.rotation.set(recoil * [0.05, 0.22, 0.16, 0.14][w] * (1 - ads * 0.6) - draw * 0.9 - dip * 0.35 + swayY, swayX * 1.4 + 0.04 * (1 - ads), dip * 0.55 + (me.sliding ? 0.25 : 0));
-  { const L = u.left, k = !reload ? 0 : w === 1 ? Math.abs(Math.sin(rk * Math.PI * 4)) * Math.min(1, (1 - rk) * 5) : Math.sin(clamp((rk - 0.05) / 0.85, 0, 1) * Math.PI); L.position.copy(u.leftAt); L.position.x -= k * 0.02; L.position.y -= k * [0.16, 0.05, 0.12, 0.05][w]; L.position.z += k * [0.24, 0.3, 0.26, -0.3][w]; }
+  const hipX = 0.2, hipY = w === 3 ? -0.2 : -0.215, adsY = [-0.141, -0.1, -0.124, -0.18, -0.138, -0.128, -0.152, -0.2][w], draw = drawT / 0.28, rk = reload ? 1 - reload / W.reload : 0, dip = reload ? Math.sin(Math.min(1, rk * 1.15) * Math.PI) : 0;
+  g.position.set(hipX * (1 - ads) + bx * 1.6 - swayX * (1 - ads * 0.7), hipY + (adsY - hipY) * ads - by * 0.9 + swayY * (1 - ads * 0.7) - draw * 0.3 - dip * 0.1, -0.42 + ads * 0.1 + recoil * [0.05, 0.12, 0.12, 0.14, 0.09, 0.035, 0.1, 0][w]);
+  g.rotation.set(recoil * [0.05, 0.22, 0.16, 0.14, 0.22, 0.03, 0.08, 0][w] * (1 - ads * 0.6) - draw * 0.9 - dip * 0.35 + swayY, swayX * 1.4 + 0.04 * (1 - ads), dip * 0.55 + (me.sliding ? 0.25 : 0));
+  { const L = u.left, k = !reload ? 0 : w === 1 ? Math.abs(Math.sin(rk * Math.PI * 4)) * Math.min(1, (1 - rk) * 5) : Math.sin(clamp((rk - 0.05) / 0.85, 0, 1) * Math.PI); L.position.copy(u.leftAt); L.position.x -= k * 0.02; L.position.y -= k * [0.16, 0.05, 0.12, 0.05, 0.02, 0.14, -0.03, 0][w]; L.position.z += k * [0.24, 0.3, 0.26, -0.3, 0.02, 0.12, 0.3, 0][w]; }
   if (u.mag) { u.mag.visible = w !== 3 || ammo[3] > 0 || rk > 0.7; if (w !== 3) u.mag.position.y = u.magY - (reload ? Math.sin(clamp((rk - 0.15) / 0.65, 0, 1) * Math.PI) * 0.35 : 0); }
-  if (u.move) { const since = W.delay - cool, p = w === 0 ? recoil : since > 0.25 && since < 0.7 && cool > 0 ? Math.sin((since - 0.25) / 0.45 * Math.PI) : 0; u.move.position.z = u.moveZ + p * (w === 1 ? 0.14 : 0.07); if (w === 1) u.left.position.z += p * 0.14; }
+  if (u.move) { const since = W.delay - cool, p = W.auto ? recoil : w > 3 ? 0 : since > 0.25 && since < 0.7 && cool > 0 ? Math.sin((since - 0.25) / 0.45 * Math.PI) : 0; u.move.position.z = u.moveZ + p * (w === 1 ? 0.14 : 0.07); if (w === 1) u.left.position.z += p * 0.14; }
+  if (w > 3) poseGun(w, g, { recoil, rk, ammo: ammo[w], swing: slashT > 0 ? 1 - slashT / slash : 0, ads, dt }); toss.userData.pose(tossT); u.left.visible = w !== 7 && !(tossT > 0);
   vflash.material.opacity -= dt * 18; if (vflash.material.opacity <= 0) vflash.visible = false;
 }
 
@@ -373,8 +402,8 @@ function hud(dt) {
   { const h = roster.filter(p => !p.bot).length, r = ses.rtt; put('link', !ses.online || h < 2 ? '' : `${h} personas · ${ses.host ? 'eres anfitrión' : r ? r + ' ms' : 'conectado'}`); $('link').classList.toggle('slow', r > 180); }
   const s = Math.max(0, Math.ceil(left)); put('clock', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); $('clock').classList.toggle('low', s <= 15 && phase === 'play'); if (phase === 'play' && s <= 5 && s > 0 && last.tick !== s) { last.tick = s; audio.play('tick'); }
   const h = clamp(Math.ceil(hp), 0, 100); put('hp', String(h)); $('hpb').style.transform = `scaleX(${h / 100})`; $('hpb').classList.toggle('low', h < 35);
-  put('mag', String(ammo[w])); put('res', w === 3 ? `+${rockets}` : `/ ${WEAPONS[w].mag}`); $('arms').classList.toggle('rel', reload > 0); $('rel').style.transform = `scaleX(${reload ? 1 - reload / WEAPONS[w].reload : 0})`;
-  const gap = Math.max(4, spreadNow() * innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360)); $('cross').style.setProperty('--g', gap.toFixed(1) + 'px'); $('cross').classList.toggle('foe', foe); $('mag').classList.toggle('low', w !== 3 && ammo[w] <= WEAPONS[w].mag * 0.25);
+  put('mag', WEAPONS[w].melee ? '\u00a0' : String(ammo[w])); put('res', w === 3 ? `+${rockets}` : WEAPONS[w].melee ? '' : `/ ${WEAPONS[w].mag}`); if (last.nades !== nades) { put('nades', String(nades)); put('tnaden', String(nades)); $('nade').classList.toggle('none', !nades); $('tnade').classList.toggle('none', !nades); } $('arms').classList.toggle('rel', reload > 0); $('rel').style.transform = `scaleX(${reload ? 1 - reload / WEAPONS[w].reload : 0})`;
+  const gap = Math.max(4, spreadNow() * innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360)); $('cross').style.setProperty('--g', gap.toFixed(1) + 'px'); if (w === 6) $('cross').style.setProperty('--d', (10 * DROP * innerHeight / 2 / Math.tan(cam.fov * Math.PI / 360)).toFixed(1) + 'px'); $('cross').classList.toggle('foe', foe); $('mag').classList.toggle('low', WEAPONS[w].mag > 1 && ammo[w] <= WEAPONS[w].mag * 0.25);
   audio.setMood(paused() ? 'nada' : phase === 'end' ? 'menu' : left <= 30 ? 'final' : 'pelea'); if (!held() && phase === 'play') coach.update(dt);
   hurtA = Math.max(0, hurtA - dt * 1.4); $('hurt').style.opacity = alive ? Math.max(hurtA, h < 35 ? 0.35 : 0) : hurtA * 0.4;
   if (!alive && phase === 'play') put('deadc', `Vuelves en ${Math.max(1, Math.ceil(2.5 - (now - deadAt)))}`); if (phase === 'end') put('boardn', `${MAPS[nextMap].name} en ${s}`); else put('boardn', '');
@@ -385,10 +414,10 @@ function frame(t) {
   requestAnimationFrame(frame); const raw = (t - prev) / 1000; prev = t; const still = mode === 'play' && !ses.online && held(); ses.paused = still; if (mode === 'menu') audio.setMood('menu'); const dt = still ? 1e-5 : clamp(raw, 0.001, 0.05); now += dt; // a solas, la pausa detiene la partida
   if (raw > 0.026 && raw < 0.2) slowFrames++; else slowFrames = Math.max(0, slowFrames - 0.5); if (slowFrames > 90 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.8); slowFrames = 0; resize(); }
   if (clock !== null && !body.contains('relay')) clock += dt; for (const a of actors.values()) a.update(dt, clock - lag);
-  if (mode === 'play') { control(dt); hud(dt); } view(dt); fx.update(dt); stage.tick(now);
+  if (mode === 'play') { control(dt); hud(dt); } view(dt); fx.update(dt); volley.update(dt); stage.tick(now);
   items.forEach((it, i) => { it.g.rotation.y = now * 1.4 + i; it.g.position.y = it.y + 0.7 + Math.sin(now * 2 + i) * 0.08; });
   for (const a of actors.values()) if (a.alive && mode === 'play') { tmp.set(a.pos.x, a.pos.y + 1.6, a.pos.z); const l = cam.position.distanceTo(tmp), k = clamp(l * cam.fov / 78 / 11, 0.75, 3); a.tag.scale.set(1.9 * k, 0.356 * k, 1); a.tag.position.y = 2.1 + 0.15 * k; a.tag.visible = l < 45 && !(trophy && phase === 'end') && world.clear(cam.position, tmp); } else a.tag.visible = false;
   renderer.shadowMap.needsUpdate = ratio > 0.7 || !(++frames % 2); if (window.__ciego && window.__pp) return; /* pruebas sin dibujo */ renderer.clear(); renderer.render(scene, cam); if (mode === 'play' && rig.visible) { renderer.clearDepth(); renderer.render(vscene, vcam); }
 }
 document.fonts.load('700 54px "Saira Semi Condensed"').finally(() => { menu(); readHash(); requestAnimationFrame(frame); });
-if (location.hostname === 'localhost') window.__pp = { me, get world() { return world; }, get map() { return mapId; }, setMap, scene, cam, actors: () => actors, get s() { return { mode, hp, alive, w, ammo, rockets, phase, left, roster, host: ses?.host, fps: slowFrames, ratio }; }, look: (y, p) => { yaw = y; pitch = p; }, ctl, arm, ses: () => ses, info: () => ({ ...renderer.info.render }), cfg, coach, net: { newCode }, pause, get id() { return myId; }, get st() { return st; }, get foe() { return foe; } };
+if (location.hostname === 'localhost') window.__pp = { me, get world() { return world; }, get map() { return mapId; }, setMap, scene, cam, actors: () => actors, get s() { return { mode, hp, alive, w, ammo, rockets, nades, reload, phase, left, roster, host: ses?.host, fps: slowFrames, ratio }; }, volley, throwNade, look: (y, p) => { yaw = y; pitch = p; }, ctl, arm, ses: () => ses, info: () => ({ ...renderer.info.render }), cfg, coach, net: { newCode }, pause, get id() { return myId; }, get st() { return st; }, get foe() { return foe; } };

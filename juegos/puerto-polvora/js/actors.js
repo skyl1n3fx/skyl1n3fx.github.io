@@ -1,5 +1,6 @@
 // Armas y personajes, modelados con primitivas.
 import * as T from 'three';
+import { buildNewGun } from './arsenal3d.js';
 export const TINTS = ['#e2452b', '#1fa3b5', '#f3b229', '#3f6fd1', '#ee7f9b', '#58b368', '#a35fc4', '#f4f0e4', '#ff8a3c', '#7a5b45', '#b9e04a', '#2f3b8f'];
 
 const M = (c, r = 0.6, m = 0) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -9,6 +10,7 @@ const tube = (g, r, len, x, y, z, m, r2 = r, seg = 12) => { const o = new T.Mesh
 
 // El cañón apunta a -Z; el origen queda en la empuñadura.
 export function buildGun(i) {
+  if (i > 3) return buildNewGun(i);
   const g = new T.Group(); let tip = 0.7, mag = null, move = null;
   if (i === 0) {
     box(g, 0.06, 0.1, 0.42, 0, 0.06, -0.12, steel); box(g, 0.05, 0.03, 0.4, 0, 0.125, -0.12, dark); box(g, 0.055, 0.075, 0.24, 0, 0.055, -0.43, wood);
@@ -64,7 +66,7 @@ export class Actor {
     this.arms = new T.Group(); this.arms.position.set(0, 0.44, 0); t.add(this.arms);
     const arm = (x, tx, tz) => { const a = new T.Group(); a.position.set(x, 0, 0); const len = Math.hypot(tx - x, tz, 0.1); box(a, 0.15, 0.15, len, 0, 0, -len / 2, coat); box(a, 0.12, 0.12, 0.12, 0, 0, -len, skin); a.lookAt(new T.Vector3(tx, -0.1, tz)); a.rotateY(Math.PI); this.arms.add(a); };
     arm(0.3, 0.14, -0.36); arm(-0.3, 0.1, -0.62);
-    this.guns = [0, 1, 2, 3].map(i => { const g = buildGun(i); g.position.set(0.14, -0.06, -0.36); g.visible = false; this.arms.add(g); return g; });
+    this.guns = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const g = buildGun(i); g.position.set(0.14, -0.06, -0.36); g.visible = false; this.arms.add(g); return g; });
     this.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.tag = label(p.name, TINTS[p.c % TINTS.length]); this.tag.position.y = 2.25; this.root.add(this.tag);
     this.shield = new T.Mesh(new T.SphereGeometry(1.15, 18, 12), new T.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: 0.18, depthWrite: false })); this.shield.position.y = 0.95; this.root.add(this.shield);

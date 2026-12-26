@@ -4,6 +4,11 @@ export const WEAPONS = [
   { name: 'Escopeta', dmg: 15, head: 1.2, delay: 0.85, mag: 6, reload: 2.1, spread: 0.058, ads: 0.044, pellets: 9, auto: false, fov: 62, kick: 0.05, near: 6, far: 20, min: 0.15 },
   { name: 'Francotirador', dmg: 85, head: 2, delay: 1.25, mag: 5, reload: 2.5, spread: 0.06, ads: 0, pellets: 1, auto: false, fov: 20, kick: 0.06, near: 200, far: 201, min: 1 },
   { name: 'Lanzacohetes', dmg: 100, head: 1, delay: 1, mag: 1, reload: 1.3, spread: 0, ads: 0, pellets: 1, auto: false, fov: 60, kick: 0.05, near: 200, far: 201, min: 1, rocket: true },
+  // mob: con qué soltura se corre con ella en la mano. Las reglas propias del arpón (bolt) y el corvo (melee) están en arsenal.js
+  { name: 'Revólver', dmg: 38, head: 2.2, delay: 0.4, mag: 6, reload: 1.9, spread: 0.03, ads: 0.002, pellets: 1, auto: false, fov: 50, kick: 0.036, near: 24, far: 48, min: 0.6 },
+  { name: 'Subfusil', dmg: 14, head: 1.4, delay: 0.06, mag: 32, reload: 1.5, spread: 0.026, ads: 0.014, pellets: 1, auto: true, fov: 64, kick: 0.008, near: 9, far: 24, min: 0.35, mob: 1.08 },
+  { name: 'Arpón', dmg: 90, head: 1.4, delay: 1.15, mag: 1, reload: 1.25, spread: 0, ads: 0, pellets: 1, auto: false, fov: 50, kick: 0.03, near: 200, far: 201, min: 1, bolt: true },
+  { name: 'Corvo', dmg: 55, head: 1, delay: 0.5, mag: 1, reload: 1, spread: 0, ads: 0, pellets: 1, auto: false, fov: 78, kick: 0, near: 200, far: 201, min: 1, melee: true, reach: 2.4, mob: 1.14 },
 ];
 export const ROCKET_SPEED = 36, SPLASH = 4.6, MAX_ROCKETS = 6;
 export const BODY_R = 0.44, HEAD_R = 0.27;

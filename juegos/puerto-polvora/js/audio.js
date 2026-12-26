@@ -1,4 +1,5 @@
 // Todo el sonido se sintetiza; no hay archivos de audio.
+import { newSounds } from './arsenal-sonidos.js';
 let ac = null, out, noise, vol = 0.6, sea, echo, band, mus = 0.5, mood = 'menu', beat = 0, nextAt = 0;
 export function unlock() {
   if (ac) { ac.resume(); return; }
@@ -50,6 +51,7 @@ const S = {
   item(d, t) { [660, 880, 1320].forEach((f, i) => tone(d, t + i * 0.05, 0.12, f, f, 0.16, 'square')); }, step(d, t) { burst(d, t, 0.05, 420 + Math.random() * 200, 1, 0.1); }, land(d, t) { burst(d, t, 0.1, 260, 0.8, 0.35, 'lowpass'); }, slide(d, t) { burst(d, t, 0.5, 1100, 0.7, 0.2, 'bandpass', 300); },
   swap(d, t) { burst(d, t, 0.05, 2000, 3, 0.16); }, tick(d, t) { tone(d, t, 0.06, 1000, 1000, 0.12, 'square'); }, end(d, t) { [392, 523, 659, 784, 1047].forEach((f, i) => tone(d, t + i * 0.12, 0.4, f, f, 0.18, 'triangle')); },
 };
+Object.assign(S, newSounds(burst, tone));
 export function play(name, at) {
   if (!ac || ac.state !== 'running' || (at && at.dist > 90)) return; let d = dest(at);
   if (/^(shot|boom)/.test(name)) { if (d === out) { d = ac.createGain(); d.connect(out); } d.connect(echo); }

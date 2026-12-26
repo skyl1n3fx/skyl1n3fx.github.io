@@ -3,7 +3,7 @@
 import { Match } from './match.js';
 import { theWorld } from './world.js';
 import { cleanHost } from './valid.js';
-const PREFIX = 'puerto-polvora-v3p-', PUBLIC = 12;
+const PREFIX = 'puerto-polvora-v4-', PUBLIC = 12;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), n => ABC[n % ABC.length]).join('');
 export const validCode = c => /^[A-HJ-NP-Z2-9]{5}$/.test(c);
