@@ -1,6 +1,7 @@
 // Lo que rodea a los mapas nuevos: cielo, luz, suelo y decorado de cada lugar. Nada de esto estorba a las balas.
 import * as T from 'three';
-import { BARRIO } from './maps.js';
+import { BARRIO, MAPS } from './maps.js';
+import * as chiloe from './themes-chiloe.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), dir = (x, y, z) => V(x, y, z).normalize();
 export const THEMES = {
@@ -25,6 +26,9 @@ export const THEMES = {
     sky: { low: 0xf3cda4, mid: 0x7fb2d0, top: 0x2b659c, glow: 0xffd09a, disc: 0.9992, stars: 0, clouds: 0xffeeda, cover: 0.78, aurora: 0 }, ground: ['stone', 0xb9b0a0],
   },
 };
+// Mapas con archivo propio: se enganchan por nombre, sea cual sea su puesto en la lista
+const OWN = { Palafitos: chiloe };
+for (const [i, m] of MAPS.entries()) if (OWN[m.name]) THEMES[i] = OWN[m.name].theme;
 
 export function sky(S, sun, uT) {
   const c = k => ({ value: new T.Color(S[k]) }), n = v => ({ value: v });
@@ -65,12 +69,13 @@ function motes(n, size, color, opacity, rnd) {
 }
 
 // b: lotes de cajas por material. Devuelve lo que hay que mover en cada fotograma.
-export function decorate(id, { scene, b, rnd, pick, uT, water, T0 }) {
+export function decorate(id, { scene, b, rnd, pick, uT, water, T0, world }) {
   const moving = [], cyl = (r0, r1, h, x, y, z, c, seg = 10) => { const m = new T.Mesh(new T.CylinderGeometry(r0, r1, h, seg), new T.MeshStandardMaterial({ color: c, roughness: 0.85 })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   const lamp = (x, y, z, c = 0xffd28a, h = 3.4) => { b.flat.box(x - 0.06, y, z - 0.06, x + 0.06, y + h, z + 0.06, 0x20282e); b.flat.box(x - 0.26, y + h, z - 0.26, x + 0.26, y + h + 0.1, z + 0.26, 0x20282e); b.glow.box(x - 0.17, y + h - 0.42, z - 0.17, x + 0.17, y + h, z + 0.17, c); };
   const halos = [], halo = (x, y, z, c, s) => halos.push([x, y, z, c, s]);
 
-  if (id === 1) {
+  if (OWN[MAPS[id].name]) OWN[MAPS[id].name].decorate({ scene, b, rnd, pick, uT, water, T0, world, moving, cyl, lamp, halo, land, motes, wave });
+  else if (id === 1) {
     scene.add(land((x, z) => (z > 30 ? -3.5 : out(x, z) ? Math.min(30, out(x, z) * 0.42 * (0.5 + wave(x, z))) - 0.4 : -0.6), 0x5d5746, 0x2d3d3c, rnd));
     const sea = water(0x04161f, 0x0d3d4c, 0x86b4d6); sea.position.set(0, -1.2, 300); scene.add(sea);
     // Proa, popa, mástiles y chimenea del Doña Marta

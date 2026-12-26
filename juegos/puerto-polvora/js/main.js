@@ -368,7 +368,7 @@ function sight(on, dt) {
 function view(dt) {
   const W = WEAPONS[w], scoped = w === 2 && ads > 0.85;
   if (mode === 'menu') { // paseo sobre el puerto
-    const t = now * 0.06 + 0.9, tight = innerWidth > 800 ? 1 : 0; cam.position.set(Math.cos(t) * 25, 9.5 + Math.sin(now * 0.17) * 2, 10 + Math.sin(t) * 13); V0.set(Math.cos(t * 0.7) * 3, 3.4, -7); cam.lookAt(V0); cam.fov = 62; if (innerHeight > innerWidth) cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.24, innerWidth, innerHeight); else if (tight || innerHeight < 560) cam.setViewOffset(innerWidth, innerHeight, -210, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix(); rig.visible = false; return;
+    const t = now * 0.06 + 0.9, tight = innerWidth > 800 ? 1 : 0; cam.position.set(Math.cos(t) * 25, 9.5 + Math.sin(now * 0.17) * 2, 10 + Math.sin(t) * 13); V0.set(Math.cos(t * 0.7) * 3, 3.4, -7); stage.tour?.(t, cam.position, V0); cam.lookAt(V0); cam.fov = 62; if (innerHeight > innerWidth) cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.24, innerWidth, innerHeight); else if (tight || innerHeight < 560) cam.setViewOffset(innerWidth, innerHeight, -210, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix(); rig.visible = false; return;
   }
   if (cam.view) cam.clearViewOffset();
   if (trophy && !trophy.a.root.parent) trophy = null;
