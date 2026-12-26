@@ -1,6 +1,6 @@
 # Puerto Pólvora
 
-Shooter 3D multijugador que corre entero en el navegador. Un puerto de cerros con casas de colores, cuatro armas y rondas de cuatro minutos. (⌐■_■)
+Shooter 3D multijugador que corre entero en el navegador. Un puerto de cerros con casas de colores, ocho armas y rondas de cuatro minutos. (⌐■_■)
 
 ## Jugar
 
@@ -11,19 +11,35 @@ Shooter 3D multijugador que corre entero en el navegador. Un puerto de cerros co
 - **Mapa**: Puerto, Varadero, Salitrera, Glaciar, Combate Naval de Iquique o Puente Alto; o todos por turnos, uno por ronda. La partida pública siempre rota.
 - Caben hasta 12 personas por sala. Arriba se ve cuántas hay y la demora de tu conexión.
 
-La primera partida trae un tutorial de seis pasos que no interrumpe. Al final de cada ronda hay resumen, apodo, récord propio y revancha inmediata si todos la piden.
+La primera partida trae un tutorial de siete pasos que no interrumpe. Al final de cada ronda hay resumen, apodo, récord propio y revancha inmediata si todos la piden.
 
 | Tecla | Acción |
 | --- | --- |
 | WASD | moverse |
 | Espacio / Mayús | saltar / deslizarse |
 | Clic / clic derecho | disparar / apuntar |
-| R, 1 a 4, Q | recargar, elegir arma, arma anterior |
+| R, 1 a 8, rueda, Q | recargar, elegir arma, arma siguiente, arma anterior |
+| G | lanzar una granada sin soltar el arma |
 | Tab / Esc | marcador / pausa |
 | L | copiar el enlace de la sala |
 | Enter o clic | revancha, al final de la ronda |
 
 En el móvil hay controles táctiles y una ayuda de puntería suave que se apaga en la pausa. Un cohete a los pies te hace saltar más alto.
+
+## Armas
+
+| Arma | Para qué | A su distancia ideal mata en |
+| --- | --- | --- |
+| 1 Fusil | sirve para todo | 0,49 s a 15 m |
+| 2 Escopeta | dentro de las bodegas | un tiro a 5 m |
+| 3 Francotirador | desde lejos y quieto | 1,67 s a 30 m, un tiro a la cabeza |
+| 4 Lanzacohetes | despejar un sitio | 0,35 s a 12 m |
+| 5 Revólver | tiro lento y preciso que premia la cabeza | 0,65 s a 16 m |
+| 6 Subfusil | correr y pelear de cerca | 0,47 s a 7 m |
+| 7 Arpón | mucho daño, con caída y un tiro por recarga | 1,82 s a 14 m, un tiro a la cabeza |
+| 8 Corvo | embestida corta; por la espalda, un tajo | 0,50 s a 2 m |
+
+Los tiempos son la media de `node test/ttk.js`, que simula a una persona contra un rival que esquiva. Aparte hay dos granadas por vida: rebotan, estallan a los 1,7 segundos o al tocar a un rival, y las cajas verdes las reponen.
 
 ## Publicar en GitHub Pages
 
@@ -37,7 +53,7 @@ Límites que conviene conocer:
 
 - Depende del intermediario gratuito de PeerJS. Si no responde, se juega con bots.
 - Algunas redes corporativas o móviles bloquean las conexiones directas.
-- Cada jugador calcula su movimiento y sus impactos, y el árbitro comprueba velocidad, muros, cadencia, daño y que la bala pasara cerca; las explosiones las reparte él. Basta entre amigos, pero no frena a un tramposo decidido, menos aún si es el anfitrión.
+- Cada jugador calcula su movimiento y sus impactos, y el árbitro comprueba velocidad, muros, cadencia, daño y que la bala pasara cerca; las explosiones las reparte él. Las granadas las simula enteras y cada arponazo lo contrasta con la trayectoria y los muros. Basta entre amigos, pero no frena a un tramposo decidido, menos aún si es el anfitrión.
 - Al cambiar de anfitrión la ronda empieza de cero. Si el anterior se cayó de golpe, el relevo puede tardar hasta un minuto.
 - Al conectarse entre sí, los navegadores de una sala pueden ver la dirección IP de los demás.
 
@@ -50,6 +66,8 @@ npm test             # mapa, física, reglas, mensajes y una ronda completa de b
 BROKER=9121 PORT=8121 npm start # con intermediario local: abre http://localhost:8121/?broker=9121
 node test/net.e2e.cjs  # dos navegadores contra ese servidor (necesita playwright)
 node test/shots.cjs    # capturas en shots/
+node test/armas.cjs pc # capturas de las armas nuevas (también bajo, vertical y apaisado)
+node test/ttk.js       # tiempo para matar de cada arma
 ```
 
 | Archivo | Contenido |
@@ -59,6 +77,8 @@ node test/shots.cjs    # capturas en shots/
 | `js/themes.js` | cielo, luz y decorado de cada mapa |
 | `js/match.js` | reglas, daño, reapariciones y bots |
 | `js/weapons.js` | armas e impactos |
+| `js/arsenal.js` | arpón, corvo y granadas: trayectorias, arbitraje y bots |
+| `js/arsenal3d.js`, `js/arsenal-sonidos.js` | modelos, animaciones y sonidos de las armas nuevas |
 | `js/net.js` | salas, conexión y relevo |
 | `js/valid.js` | revisión de lo que manda el anfitrión |
 | `js/coach.js` | tutorial de la primera partida |

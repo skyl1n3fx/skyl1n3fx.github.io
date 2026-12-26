@@ -2,6 +2,7 @@
 import { theWorld } from './world.js';
 import { MAPS } from './maps.js';
 import { WEAPONS, ROCKET_SPEED, MAX_ROCKETS, dirOf, spreadDir, pelletDir, rayPlayer, splashDamage, falloff, heightOf, toSegment, } from './weapons.js';
+import { Arsenal, BOT_GUNS, WANT, NADES } from './arsenal.js';
 
 export const ROUND = 240, PAUSE = 12, MAX_HUMANS = 12, RESPAWN = 2.5, SHIELD = 2.5;
 // Cómo pelean los bots: puntería, reacción en segundos y parte del daño que hacen
@@ -19,7 +20,7 @@ export class Match {
     this.send = send; this.size = size; this.rnd = rnd; this.level = LEVELS[level] || LEVELS[1]; this.room = room;
     this.rotate = rotate && !world; this.world = world || theWorld(map); if (!this.world.nodes) this.world.buildNav();
     this.players = new Map(); this.nextId = 1; this.t = 0; this.snapAt = 0;
-    this.phase = 'play'; this.left = ROUND; this.rockets = [];
+    this.phase = 'play'; this.left = ROUND; this.rockets = []; this.ars = new Arsenal(this);
     this.items = this.world.pickups.map(p => ({ ...p, on: true, back: 0 }));
     this.fill();
   }
@@ -29,7 +30,7 @@ export class Match {
   add(name, bot = false) {
     const used = new Set([...this.players.values()].map(p => p.c));
     let c = 0; while (used.has(c)) c++;
-    const p = { id: this.nextId++, name: cleanName(name), bot, c, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, slideLock: 0, yaw: 0, pitch: 0, w: 0, fl: 0, hp: 100, alive: false, k: 0, d: 0, streak: 0, inv: 0, dead: 0, hurt: -99, budget: 200, life: 0, run: 30, sAt: 0, next: [0, 0, 0, 0], shot: null, air: [], ready: false, fixAt: -9 };
+    const p = { id: this.nextId++, name: cleanName(name), bot, c, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, slideLock: 0, yaw: 0, pitch: 0, w: 0, fl: 0, hp: 100, alive: false, k: 0, d: 0, streak: 0, inv: 0, dead: 0, hurt: -99, budget: 200, life: 0, run: 30, sAt: 0, next: WEAPONS.map(() => 0), shot: null, air: [], ready: false, fixAt: -9 };
     if (bot) p.ai = { skill: this.level.skill[0] + this.rnd() * (this.level.skill[1] - this.level.skill[0]), slide: 0, path: [], repath: 0, see: 0, target: null, seen: 0, cool: 0, ammo: 30, strafe: 1, swap: 0, ex: 0, ey: 0, stuck: 0, lx: 0, lz: 0, last: null };
     this.players.set(p.id, p);
     this.spawn(p);
@@ -49,7 +50,7 @@ export class Match {
     return p.id;
   }
 
-  leave(id) { if (this.players.delete(id)) { this.rockets = this.rockets.filter(r => r.id !== id); this.fill(); this.send(null, { t: 'roster', roster: this.roster() }); this.votes(); } }
+  leave(id) { if (this.players.delete(id)) { this.rockets = this.rockets.filter(r => r.id !== id); this.ars.drop(id); this.fill(); this.send(null, { t: 'roster', roster: this.roster() }); this.votes(); } }
 
   // Revancha: si todas las personas la piden, no se espera al reloj
   votes() {
@@ -90,8 +91,8 @@ export class Match {
     const e = { x: best.x, y: best.y + 1.5, z: best.z }, home = Math.atan2(best.x, best.z); let face = home, fs = -1;
     for (let i = 0; i < 12; i++) { const a = home + i * Math.PI / 6, h = W.raycast(e, dirOf(a, 0), 24), v = (h ? h.t : 24) + Math.cos(a - home) * 7; if (v > fs) { fs = v; face = a; } }
     Object.assign(p, { x: best.x, y: best.y, z: best.z, vx: 0, vy: 0, vz: 0, ground: true, sliding: 0, hp: 100, alive: true, inv: this.t + (p.bot || p.life ? SHIELD : 5), /* quien acaba de llegar tiene un respiro */ run: 30, shot: null, air: [], yaw: Math.atan2(Math.sin(face), Math.cos(face)), pitch: 0, streak: 0, fl: 0 });
-    p.life++; // descarta mensajes de posición de la vida anterior
-    if (p.ai) { Object.assign(p.ai, { path: [], repath: 0, target: null, ammo: 30, last: null }); p.w = [0, 0, 0, 1, 1, 2, 3][Math.floor(this.rnd() * 7)]; }
+    this.ars.spawn(p); p.life++; // descarta mensajes de posición de la vida anterior
+    if (p.ai) { Object.assign(p.ai, { path: [], repath: 0, target: null, ammo: 30, last: null }); p.w = BOT_GUNS[Math.floor(this.rnd() * BOT_GUNS.length)]; p.ai.knife = !!WEAPONS[p.w].melee; p.ai.hunt = null; }
     this.send(null, this.spawnMsg(p));
   }
 
@@ -131,10 +132,11 @@ export class Match {
       const w = gun(m.w);
       if (!p.alive || this.phase !== 'play' || !w || !Array.isArray(m.e) || !m.e.length || m.e.length > w.pellets || !m.e.every(v => triple(v, 500))) return;
       if (this.t < p.next[m.w] - 0.4) return; // cadencia, con margen para ráfagas de red
+      if ((w.bolt && Math.abs(Math.hypot(...m.e[0]) - 1) > 0.02) || !this.ars.loaded(p, m.w)) return;
       p.next[m.w] = Math.max(p.next[m.w], this.t) + w.delay * 0.94;
       p.inv = 0;
       const e = m.e.map(v => ({ x: v[0], y: v[1], z: v[2] }));
-      if (w.rocket) { const l = Math.hypot(...m.e[0]); if (Math.abs(l - 1) > 0.02) return; p.air = p.air.filter(r => this.t - r.at < 6).slice(-3); p.air.push({ at: this.t, o: eyeOf(p), d: e[0] }); } else p.shot = { w: m.w, at: this.t, e, left: w.dmg * w.head * w.pellets + 1 };
+      if (w.rocket) { const l = Math.hypot(...m.e[0]); if (Math.abs(l - 1) > 0.02) return; p.air = p.air.filter(r => this.t - r.at < 6).slice(-3); p.air.push({ at: this.t, o: eyeOf(p), d: e[0] }); } else if (w.bolt) this.ars.shoot(p, e[0]); else p.shot = { w: m.w, at: this.t, e, left: w.dmg * w.head * w.pellets + 1 };
       this.send(null, { t: 'f', id, w: m.w, e: m.e });
     } else if (m.t === 'x') { // estalla un cohete propio; el daño lo reparte el árbitro
       if (!triple(m.p, 100)) return;
@@ -142,19 +144,20 @@ export class Match {
       const i = p.air.findIndex(r => { const s = ROCKET_SPEED * (this.t - r.at + 0.35) + 2; return toSegment(at, r.o, { x: r.o.x + r.d.x * s, y: r.o.y + r.d.y * s, z: r.o.z + r.d.z * s }) < 1.2; });
       if (i < 0) return; p.air.splice(i, 1);
       this.send(null, { t: 'x', id, p: m.p }); if (this.phase === 'play') this.burst(at, p, 1);
-    } else if (m.t === 'h') {
+    } else if (m.t === 'g') this.ars.toss(p, m.d); else if (m.t === 'a') this.ars.claim(p, m); // granada lanzada; arpón que dio
+    else if (m.t === 'h') {
       const w = gun(m.w), v = this.players.get(m.v), s = p.shot, d = num(m.d, 0.01, 200);
-      if (!w || w.rocket || !v || v === p || !v.alive || !p.alive || !d || !s || s.w !== m.w || this.t - s.at > 0.5 || d > s.left || d > p.budget) return;
+      if (!w || w.rocket || w.bolt || !v || v === p || !v.alive || !p.alive || !d || !s || s.w !== m.w || this.t - s.at > 0.5 || d > s.left || d > p.budget) return;
       const o = eyeOf(p), c = { x: v.x, y: v.y + 0.9, z: v.z }, dist = Math.hypot(c.x - o.x, c.y - o.y, c.z - o.z);
       if (d > w.dmg * w.head * w.pellets * falloff(w, dist - 4) + 1) return;
       if (!s.e.some(e => toSegment(c, o, e) < 3.5 && this.sees(p, e))) return; // la bala tiene que haber pasado cerca
       s.left -= d; p.budget -= d;
-      this.damage(v, p, d, m.w, !!m.head);
+      const cut = w.melee ? this.ars.cut(p, v, d) : d; if (cut) this.damage(v, p, cut, m.w, !!m.head && !w.melee);
     } else if (m.t === 'go' && this.phase === 'end' && !p.ready) { p.ready = true; this.votes(); }
   }
 
-  burst(at, owner, k) { // onda expansiva
-    for (const p of [...this.players.values()]) { const d = p.alive ? splashDamage(this.world, at, p, p.fl & 1) : 0; if (d) this.damage(p, owner, d * (p === owner ? 1 : k), 3, false, knock(at, p, d)); }
+  burst(at, owner, k, w = 3) { // onda expansiva
+    for (const p of [...this.players.values()]) { const d = p.alive ? splashDamage(this.world, at, p, p.fl & 1) : 0; if (d) this.damage(p, owner, d * (p === owner ? 1 : k), w, false, knock(at, p, d)); }
   }
 
   damage(v, by, d, w, head, k) {
@@ -176,7 +179,7 @@ export class Match {
 
   begin(who = 0) { // who: a quién se le da la bienvenida con una ronda nueva
     if (this.next !== undefined) { this.world = theWorld(this.next); this.next = undefined; this.items = this.world.pickups.map(p => ({ ...p, on: true, back: 0 })); for (const p of this.players.values()) { p.alive = false; p.shot = null; p.air = []; if (p.ai) Object.assign(p.ai, { path: [], repath: 0, target: null, last: null, stuck: 0 }); } }
-    this.phase = 'play'; this.left = ROUND; this.rockets = [];
+    this.phase = 'play'; this.left = ROUND; this.rockets = []; this.ars.clear();
     for (const p of this.players.values()) p.k = p.d = 0;
     for (const i of this.items) i.on = true;
     this.send(null, { t: 'phase', phase: 'play', left: ROUND, map: this.world.id, who, roster: this.roster(), items: this.items.map(() => 1) });
@@ -203,7 +206,7 @@ export class Match {
         if (p.ai) this.think(p, dt);
         this.items.forEach((it, i) => {
           if (!it.on || Math.hypot(p.x - it.x, p.z - it.z) > 1.2 || Math.abs(p.y - it.y) > 1.3) return;
-          if (it.type === 'hp') { if (p.hp >= 100) return; p.hp = Math.min(100, p.hp + 50); }
+          if (it.type === 'hp') { if (p.hp >= 100) return; p.hp = Math.min(100, p.hp + 50); } else p.nades = NADES;
           it.on = false; it.back = this.t + 18;
           this.send(null, { t: 'item', i, on: 0, id: p.id });
         });
@@ -211,6 +214,7 @@ export class Match {
       this.items.forEach((it, i) => { if (!it.on && this.t > it.back) { it.on = true; this.send(null, { t: 'item', i, on: 1 }); } });
       this.fly(dt);
     }
+    this.ars.tick(dt);
     if (this.t >= this.snapAt) {
       this.snapAt = Math.max(this.t, this.snapAt + 1 / 24);
       this.send(null, { t: 'w', at: r3(this.t), left: r2(this.left), p: [...this.players.values()].filter(p => p.alive).map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), p.w, p.fl, Math.ceil(p.hp), p.life]) });
@@ -232,7 +236,7 @@ export class Match {
   }
 
   think(p, dt) {
-    const a = p.ai, w = WEAPONS[p.w], W = this.world, eye = { x: p.x, y: p.y + 1.6, z: p.z };
+    const a = p.ai; let w = WEAPONS[p.w]; const W = this.world, eye = { x: p.x, y: p.y + 1.6, z: p.z };
     a.cool -= dt;
     // Percepción, unas 6 veces por segundo
     if ((a.see -= dt) <= 0) {
@@ -269,10 +273,10 @@ export class Match {
       const far = a.path[Math.min(4, a.path.length - 1)]; yaw = Math.atan2(p.x - far.x, p.z - far.z);
     }
     if (foe && foe.alive) {
-      const dx = foe.x - p.x, dz = foe.z - p.z, dist = Math.hypot(dx, dz) || 1, want = [15, 5, 30, 16][p.w];
+      const dx = foe.x - p.x, dz = foe.z - p.z, dist = Math.hypot(dx, dz) || 1; w = this.ars.choose(p, dist); const want = WANT[p.w];
       if ((a.swap -= dt) <= 0) { a.swap = 0.5 + this.rnd() * 1.1; a.strafe = this.rnd() < 0.5 ? -1 : 1; jump = this.rnd() < 0.18; }
       const fwd = dist > want * 1.25 ? 0.8 : dist < want * 0.6 ? -0.7 : 0;
-      let sx = (dx / dist) * fwd - (dz / dist) * a.strafe * 0.75, sz = (dz / dist) * fwd + (dx / dist) * a.strafe * 0.75;
+      const side = a.strafe * (w.melee ? 0.3 : 0.75); let sx = (dx / dist) * fwd - (dz / dist) * side, sz = (dz / dist) * fwd + (dx / dist) * side;
       // No tirarse de una terraza ni pegarse a un muro al esquivar
       const next = W.nearest({ x: p.x + sx * 1.3, y: p.y, z: p.z + sz * 1.3 });
       if (a.fixed > 0) { /* llevaba rato clavado: sigue su ruta sin dejar de apuntar */ } else if (next && Math.abs(next.y - p.y) < 0.8 && Math.hypot(next.x - p.x - sx * 1.3, next.z - p.z - sz * 1.3) < 0.9) { wx = sx; wz = sz; } else { a.strafe *= -1; if (!fwd) { wx = wz = 0; } }
@@ -280,7 +284,9 @@ export class Match {
       const lead = w.rocket ? 0 : -0.35;
       yaw = Math.atan2(-dx, -dz) + a.ex * err;
       pitch = Math.atan2(foe.y + (w.rocket ? 0.3 : heightOf(foe.fl & 1) + lead - 0.2) - eye.y, dist) + a.ey * err * 0.7;
+      if (w.bolt) { const l = this.ars.lead(p, foe, dist); yaw += l[0]; pitch += l[1]; }
     }
+    this.ars.think(p, dt, foe && foe.alive ? foe : null);
     const turn = (6 + a.skill * 5) * dt;
     let dy = Math.atan2(Math.sin(yaw - p.yaw), Math.cos(yaw - p.yaw));
     p.yaw += Math.max(-turn, Math.min(turn, dy)); p.pitch += Math.max(-turn, Math.min(turn, pitch - p.pitch));
@@ -295,13 +301,14 @@ export class Match {
       if ((wx || wz) && Math.hypot(p.x - a.lx, p.z - a.lz) < 0.35) { jump = true; a.repath = 0; a.last = null; }
       a.stuck = 0; a.lx = p.x; a.lz = p.z;
     }
-    const slow = foe ? 0.72 : 0.86;
+    const slow = (foe && !w.melee ? 0.72 : 0.86) * (w.mob || 1);
     if (a.slide > 0) a.slide -= dt; else if (!foe && a.path.length > 9 && this.rnd() < 0.35 * dt) a.slide = 0.7;
     W.move(p, { x: wx * slow, z: wz * slow }, jump, a.slide > 0 && !foe, dt);
     p.fl = (p.sliding ? 1 : 0) | (p.ground ? 2 : 0) | (foe ? 4 : 0);
   }
 
   botFire(p, a, w, eye) {
+    if (w.bolt || w.melee) return this.ars.fire(p, a, w, eye);
     a.cool = w.delay * (w.auto ? 1.25 : 1.5);
     if (--a.ammo <= 0 || (w.auto && this.rnd() < 0.1)) { a.cool += a.ammo <= 0 ? w.reload : 0.35; if (a.ammo <= 0) a.ammo = w.mag; }
     a.ammo = Math.min(a.ammo, w.mag);
