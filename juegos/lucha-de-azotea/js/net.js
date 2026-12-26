@@ -2,7 +2,7 @@
 // los datos de la pelea van directos por WebRTC hasta quien hace de anfitrión.
 import { Match } from './match.js';
 import { cleanName } from './data.js';
-const PREFIX = 'lucha-de-azotea-v1-', PUBLIC = 12, STEP = 1000 / 60;
+const PREFIX = 'lucha-de-azotea-v2-', PUBLIC = 12, STEP = 1000 / 60;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), n => ABC[n % ABC.length]).join('');
 export const validCode = c => /^[A-HJ-NP-Z2-9]{5}$/.test(c);
@@ -30,14 +30,14 @@ function ticker(ms, fn) {
 }
 
 // Anfitrión. La pelea avanza aquí; pump() se llama también en cada cuadro para que el dibujo vaya al día.
-export function localSession(me, { peer = null, code = null, opts, open = false } = {}) {
+export function localSession(me, { peer = null, code = null, opts, open = false, Kind = Match } = {}) {
   const s = { host: true, code, online: !!peer, paused: false, frac: 0, onmsg: () => {}, onclose: () => {}, onstep: () => {} };
   const links = new Map(); let id = null, last = performance.now(), acc = 0;
-  const match = s.match = new Match({ opts, open, send: (to, m) => {
+  const match = s.match = new Kind({ opts, open, send: (to, m) => {
     if (m.t !== 'w' && (to === null || to === id)) s.onmsg(m);
     if (to === null) { for (const c of links.values()) if (c.open && !(m.t === 'w' && c.dataChannel?.bufferedAmount > 60000)) c.send(m); } else { const c = links.get(to); if (c?.open) c.send(m); }
   } });
-  match.onstep = ev => s.onstep(ev);
+  match.onstep = ev => s.onstep(ev); match.onkick = i => { const c = links.get(i); links.delete(i); setTimeout(() => c?.close(), 600); };
   s.start = () => { id = s.id = match.join(me.name, me.k); match.hum.get(id).direct = true; s.onmsg({ t: 'hi', id }); match.state(); last = performance.now(); };
   s.send = m => match.recv(id, m);
   s.input = bits => match.direct(id, bits);

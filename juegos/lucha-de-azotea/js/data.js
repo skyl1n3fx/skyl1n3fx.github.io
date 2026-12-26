@@ -7,16 +7,16 @@ export const BLAST = { l: -1180, r: 1180, t: -1000, b: 560 };
 export const FIGHTERS = [
   { key: 'trompo', name: 'Trompo Loco', kind: 'Equilibrado', bio: 'Aprendió a pelear girando en la feria. Nunca se ha mareado, o eso dice.',
     sp: 'Remolino', spDesc: 'Gira y arrastra a todo el que toque. Dale dirección mientras da vueltas.',
-    speed: 1, air: 1, jump: 1, weight: 1, pow: 1, w: 46, h: 94, cd: 300, stats: [3, 3, 3] },
+    speed: 1, air: 1, jump: 1, weight: 0.99, pow: 0.98, w: 46, h: 94, cd: 300, stats: [3, 3, 3] },
   { key: 'chancla', name: 'Doña Chancla', kind: 'Distancia', bio: 'Tres décadas de puntería. La chancla siempre vuelve, y vuelve enojada.',
     sp: 'Chancla que vuelve', spDesc: 'Lanza la chancla en línea recta: pega al ir y también al regresar.',
     speed: 0.95, air: 1.02, jump: 1, weight: 0.98, pow: 1, w: 44, h: 92, cd: 200, stats: [3, 3, 3] },
   { key: 'tamal', name: 'Gran Tamal', kind: 'Peso pesado', bio: 'Envuelto en hoja y recién salido de la olla. Cae despacio pero cae.',
     sp: 'Sentón de vapor', spDesc: 'Salta y se deja caer: la onda de vapor manda a volar a los de alrededor.',
-    speed: 0.82, air: 0.86, jump: 0.96, weight: 1.12, pow: 1.07, w: 62, h: 104, cd: 320, stats: [5, 1, 5] },
+    speed: 0.86, air: 0.9, jump: 0.98, weight: 1.145, pow: 1.085, w: 62, h: 104, cd: 320, stats: [5, 1, 5] },
   { key: 'colibri', name: 'La Colibrí', kind: 'Veloz', bio: 'Pesa lo que un suspiro y pica como avispa. Si parpadeas, ya te pegó.',
     sp: 'Picada', spDesc: 'Sale disparada hacia donde apuntes, incluso hacia arriba para volver a la azotea.',
-    speed: 1.2, air: 1.18, jump: 1.05, weight: 0.93, pow: 0.99, w: 40, h: 86, cd: 230, stats: [2, 5, 1] },
+    speed: 1.2, air: 1.18, jump: 1.05, weight: 0.945, pow: 1.005, w: 40, h: 86, cd: 230, stats: [2, 5, 1] },
 ];
 
 // st: anticipación, ac: cuadros activos, tot: total. ang en grados (0 al frente, 90 arriba, -90 abajo).
@@ -37,6 +37,11 @@ export const ATK = [
   { n: 'arroja', st: 6, ac: 1, tot: 22, dmg: 0, kb: 0, kg: 0, ang: 0, x: 0, y: 0, r: 0, air: 1 },
 ];
 export const AI = Object.fromEntries(ATK.map((a, i) => [a.n, i]));
+
+// Nombre de cada golpe en el cartel del remate. Del 0 al 13 son los de ATK; siguen los especiales y lo demás.
+export const MOVES = ['Un manotazo', 'Un manotazo', 'Combo de tres', 'Lazo al cuello', 'Gancho al cielo', 'Barrida', 'Patada voladora', 'Tijera', 'Codazo en picada', 'Golpe cargado', '', 'Silletazo', 'Escalerazo', '',
+  'Remolino', 'Chancla que vuelve', 'Sentón de vapor', 'Picada', 'Lanzamiento', 'Silla voladora', 'Escalera voladora', 'Piñatazo', 'Tinacazo', 'Choque de cuerpos'];
+export const MV = { SPEC: 14, THROW: 18, SILLA: 19, ESCALERA: 20, PINATA: 21, TANK: 22, BODY: 23 };
 
 // Duración total del especial de cada luchador (cuadros)
 export const SPEC = [{ tot: 50 }, { tot: 30 }, { tot: 80 }, { tot: 26 }];
