@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sala de juegos</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="puerto-polvora/favicon.svg">
+<style>
+@font-face{font-family:Saira;font-weight:700;src:url(puerto-polvora/vendor/saira-700.woff2) format("woff2")}
+@font-face{font-family:Stencil;src:url(puerto-polvora/vendor/stencil.woff2) format("woff2")}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#14262d;color:#f4ead2;font:700 18px/1.4 Saira,"Arial Narrow",sans-serif}
+header{padding:28px max(5vw,20px)}
+h1,h2{font-family:Stencil,Impact,sans-serif;font-weight:400;line-height:1;margin:0}
+h1{font-size:clamp(36px,6vw,52px)}header p{margin:8px 0 0}
+a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:stretch;color:var(--i);background:var(--b);text-decoration:none}
+a div{padding:32px max(5vw,20px);align-self:center}
+h2{font-size:clamp(34px,5vw,56px)}a p{margin:12px 0 0;max-width:34ch}
+img{width:100%;height:clamp(220px,34vw,440px);object-fit:cover;display:block}
+a:hover h2{text-decoration:underline;text-decoration-thickness:4px;text-underline-offset:6px}
+a:focus-visible{outline:4px solid #f4ead2;outline-offset:-8px}
+@media(max-width:700px){a{grid-template-columns:minmax(0,1fr)}img{order:-1}a div{padding-block:22px 34px}}
+</style>
+</head>
+<body>
+<header><h1>Sala de juegos</h1><p>Multijugador en el navegador, sin instalar nada. Invita con un enlace. ヽ(•‿•)ノ</p></header>
+<main>
+<a href="puerto-polvora/" style="--b:#c8402b;--i:#f4ead2"><div><h2>Puerto Pólvora</h2><p>Tiroteo en primera persona entre contenedores y cerros de colores.</p></div><img src="img/puerto-polvora.jpg" alt="Un cohete estalla en el muelle, frente a un barco de carga"></a>
+<a href="planetinta/" style="--b:#ffd9b8;--i:#3a241c"><div><h2>Planetinta</h2><p>Eres una gota de pintura. Encierra terreno y conquista el planeta.</p></div><img src="img/planetinta.jpg" alt="Una gota roja pinta losetas sobre un planeta diminuto"></a>
+<a href="lucha-de-azotea/" style="--b:#f1ae1c;--i:#1c1512"><div><h2>Lucha de Azotea</h2><p>Enmascarados que se lanzan de los tejados en noche de feria.</p></div><img src="img/lucha-de-azotea.jpg" alt="Luchadores pelean sobre el mercado de la feria"></a>
+<a href="tina-turbo/" style="--b:#17a2ad;--i:#fffaf0"><div><h2>Tina Turbo</h2><p>Carreras de tinas de baño por una casa gigante inundada.</p></div><img src="img/tina-turbo.jpg" alt="Tinas a motor corren por el río que cruza una cocina gigante"></a>
+</main>
+</body>
+</html>

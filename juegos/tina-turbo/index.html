@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tina Turbo · Carreras de tinas a motor</title>
+<meta name="description" content="Carreras 3D de tinas a motor por una casa inundada. Hasta 8 corredores, en el navegador y sin instalar nada.">
+<meta name="theme-color" content="#1f4e9e">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/shrikhand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="c" aria-label="Vista de la carrera"></canvas>
+
+<div id="hud" hidden>
+  <div id="puesto"><span id="p-num">1</span><span id="p-ord">º</span></div>
+  <div id="datos"><b id="vuelta">Vuelta 1 de 3</b><span id="crono">0:00.0</span></div>
+  <ol id="tabla"></ol>
+  <button id="objeto" type="button" aria-label="Usar objeto"><img id="o-img" alt="" hidden><kbd>E</kbd></button>
+  <p id="o-nom"></p>
+  <canvas id="plato" width="480" height="348" aria-hidden="true"></canvas>
+  <div id="carga" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div id="aviso" role="status"></div>
+  <ul id="noticias" aria-live="polite"></ul>
+  <p id="contra" hidden>Vas al revés</p>
+  <dl id="teclas"></dl>
+  <button id="b-pausa" type="button" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button>
+  <div id="palanca" hidden><i></i></div>
+  <button id="t-freno" class="t" type="button">Freno</button>
+  <button id="t-derrape" class="t" type="button">Derrape</button>
+</div>
+
+<section id="sala" hidden>
+  <h2>Sala <span id="s-cod"></span></h2>
+  <p id="s-txt"></p>
+  <div class="fila"><button id="s-copiar" class="b claro" type="button">Copiar enlace</button><button id="s-ir" class="b rojo" type="button">Empezar carrera</button></div>
+</section>
+
+<main id="menu">
+  <div id="panel">
+    <h1><span>Tina</span><span>Turbo</span></h1>
+    <div data-v="inicio">
+      <p class="lema">Carreras de tinas a motor por una casa inundada.</p>
+      <div id="quien" role="radiogroup" aria-label="Corredor"></div>
+      <p id="bio"><b></b> <span></span></p>
+      <label class="campo">Tu nombre <input id="nombre" maxlength="14" autocomplete="off" spellcheck="false"></label>
+      <button id="jugar" class="b rojo grande" type="button">Jugar ahora</button>
+      <div class="fila"><button id="crear" class="b azul" type="button">Crear sala</button><button id="v-codigo" class="b azul" type="button">Entrar con código</button></div>
+      <button id="solo" class="b claro" type="button">Solo con bots</button>
+      <nav><button id="v-ayuda" class="enlace" type="button">Cómo se juega</button><button id="v-ajustes" class="enlace" type="button">Ajustes</button></nav>
+    </div>
+    <form data-v="codigo" hidden>
+      <h2>Entrar a una sala</h2>
+      <label class="campo">Código de 5 letras <input id="codigo" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <p id="c-err" class="err"></p>
+      <button class="b rojo grande" type="submit">Entrar</button><button class="enlace volver" type="button">Volver</button>
+    </form>
+    <div data-v="ayuda" hidden>
+      <h2>Cómo se juega</h2>
+      <p>Tres vueltas. Gana quien cruce primero bajo la toalla de meta.</p>
+      <dl id="ay-teclas"></dl>
+      <p><b>Derrape.</b> Mantén la tecla en la curva: la espuma pasa a amarilla, naranja y roja. Al soltar, turbo.</p>
+      <p><b>Salida.</b> Empieza a acelerar mientras se ve el 1 y sales con turbo.</p>
+      <p><b>Atajos.</b> Hay tres, estrechos y a contracorriente.</p>
+      <ul id="ay-obj"></ul>
+      <button class="enlace volver" type="button">Volver</button>
+    </div>
+    <div data-v="ajustes" hidden>
+      <h2>Ajustes</h2>
+      <label class="campo">Efectos <input id="a-fx" type="range" min="0" max="1" step=".05"></label>
+      <label class="campo">Música <input id="a-mus" type="range" min="0" max="1" step=".05"></label>
+      <label class="campo">Conducir con <select id="a-modo"><option value="teclado">Teclado</option><option value="raton">Ratón: apunta para girar</option></select></label>
+      <label class="campo">Calidad <select id="a-cal"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Baja, sin sombras</option></select></label>
+      <label class="campo casilla"><input id="a-mov" type="checkbox"> Reducir sacudidas de cámara</label>
+      <button class="enlace volver" type="button">Volver</button>
+    </div>
+    <p id="estado" role="status"></p>
+  </div>
+</main>
+
+<section id="pausa" hidden>
+  <div class="hoja"><h2>Pausa</h2><p id="pa-txt"></p><button id="seguir" class="b rojo grande" type="button">Seguir</button><button id="pa-copiar" class="b azul" type="button" hidden>Copiar enlace de la sala</button><button id="pa-ajustes" class="b claro" type="button">Ajustes</button><button id="salir" class="b claro" type="button">Salir al menú</button><dl id="pa-teclas"></dl></div>
+</section>
+
+<section id="final" hidden>
+  <p id="f-kao"></p><h2 id="f-tit"></h2><p id="f-sub"></p><ol id="f-lista"></ol><p id="f-sig"></p><button id="f-salir" class="b claro" type="button">Salir al menú</button>
+</section>
+
+<div id="cortina" class="cerrada"><div></div><div></div><p id="cargando">Llenando la tina</p></div>
+<noscript>Tina Turbo necesita JavaScript.</noscript>
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

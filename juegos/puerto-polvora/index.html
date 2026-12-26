@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Puerto Pólvora</title>
+<meta name="description" content="Shooter 3D multijugador en el navegador. Un puerto de cerros, cuatro armas y cuatro minutos.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#c8402b">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body class="menu">
+<canvas id="view"></canvas>
+
+<main id="menu">
+  <div class="door">
+    <h1>Puerto<br>Pólvora</h1>
+    <p>Un puerto de cerros, cuatro armas y cuatro minutos para mandar en el muelle.</p>
+    <label for="name">Tu nombre</label>
+    <input id="name" maxlength="14" autocomplete="off" spellcheck="false">
+    <button id="quick" class="go">Jugar ahora</button>
+    <div class="row"><button id="make">Crear sala</button><button id="solo">Solo con bots</button></div>
+    <form id="joinf" class="row"><input id="code" maxlength="5" placeholder="Código" aria-label="Código de sala" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Entrar</button></form>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+
+<div id="hud">
+  <div id="scope"></div><div id="hurt"></div><div id="dirs"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="mark"><i></i><i></i></div>
+  <div id="nums"></div>
+  <div id="top"><span id="rank"></span><strong id="clock">4:00</strong><span id="lead"></span></div>
+  <ol id="feed"></ol>
+  <div id="note"></div>
+  <div id="life"><strong id="hp">100</strong><div class="bar"><i id="hpb"></i></div></div>
+  <div id="arms"><ol id="slots"></ol><div id="ammo"><strong id="mag">30</strong><span id="res"></span></div><div class="bar"><i id="rel"></i></div></div>
+  <div id="dead"><b>(×_×)</b><p id="deadt"></p><span id="deadc"></span></div>
+</div>
+
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <button id="tfire" aria-label="Disparar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 1v7M12 16v7M1 12h7M16 12h7"/></svg></button>
+  <button id="tads" aria-label="Apuntar"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button>
+  <button id="tjump" aria-label="Saltar"><svg viewBox="0 0 24 24"><path d="M12 21V4M5 11l7-7 7 7"/></svg></button>
+  <button id="tslide" aria-label="Deslizarse"><svg viewBox="0 0 24 24"><path d="M12 3v17M5 13l7 7 7-7"/></svg></button>
+  <button id="treload" aria-label="Recargar"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.200M17 1v5h-5"/></svg></button>
+  <button id="tmenu" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 4v16M16 4v16"/></svg></button>
+</div>
+
+<section id="board"><h2 id="boardt">Marcador</h2><table><thead><tr><th></th><th>Bajas</th><th>Muertes</th></tr></thead><tbody id="rows"></tbody></table><p id="boardn"></p></section>
+
+<section id="pause">
+  <div class="sheet">
+    <h2>En pausa</h2>
+    <button id="resume" class="go">Volver a la pelea</button>
+    <div id="share"><span>Sala <strong id="sharec"></strong></span><button id="copy">Copiar enlace</button></div>
+    <label for="sens">Sensibilidad</label><input id="sens" type="range" min="0.2" max="3" step="0.05">
+    <label for="vol">Volumen</label><input id="vol" type="range" min="0" max="1" step="0.02">
+    <dl id="keys"><dt>WASD</dt><dd>moverse</dd><dt>Espacio</dt><dd>saltar</dd><dt>Mayús</dt><dd>deslizarse</dd><dt>Clic</dt><dd>disparar</dd><dt>Clic der.</dt><dd>apuntar</dd><dt>R</dt><dd>recargar</dd><dt>1 a 4</dt><dd>cambiar arma</dd><dt>Tab</dt><dd>marcador</dd></dl>
+    <button id="leave">Salir al menú</button>
+  </div>
+</section>
+<noscript>Este juego necesita JavaScript.</noscript>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Lucha de Azotea</title>
+<meta name="description" content="Pelea de plataformas para hasta seis personas, en el navegador. Saca a todos de la azotea.">
+<meta name="theme-color" content="#102c46">
+<link rel="icon" href="favicon.svg">
+<link rel="preload" href="vendor/holtwood.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body data-v="menu">
+<canvas id="juego" aria-label="Escenario de la pelea"></canvas>
+
+<main id="menu" class="cartel">
+  <p class="antes">Esta noche, sobre los tejados del barrio</p>
+  <h1><span class="oculto">Lucha de Azotea</span><canvas id="titulo" aria-hidden="true"></canvas></h1>
+  <p class="lema">De dos a seis enmascarados. Quien se cae, pierde.</p>
+  <nav>
+    <button id="b-ya" class="grande">Jugar ahora</button>
+    <button id="b-crear">Crear sala</button>
+    <button id="b-codigo">Entrar con código</button>
+    <button id="b-solo">Solo con bots</button>
+  </nav>
+  <form id="f-codigo" hidden><label for="codigo">Código de la sala</label><input id="codigo" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 letras"><button>Entrar</button></form>
+  <p id="aviso" role="status"></p>
+  <div class="yo"><label for="nombre">Tu nombre</label><input id="nombre" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Nombre de ring"></div>
+  <div id="m-elenco" class="elenco" role="radiogroup" aria-label="Tu luchador"></div>
+  <p id="m-quien" class="quien"></p>
+  <button id="b-ajustes" class="texto">Controles y ajustes</button>
+</main>
+
+<section id="sala" aria-label="Antes de la pelea">
+  <header><h2 id="s-titulo"></h2><p id="s-sub"></p><div id="s-enlace" hidden><b id="s-cod"></b><button id="b-copiar">Copiar enlace</button></div></header>
+  <div class="tira">
+    <div class="col quienes"><div id="s-elenco" class="elenco" role="radiogroup" aria-label="Tu luchador"></div>
+      <div class="ficha"><h3 id="s-nombre"></h3><p id="s-bio"></p><p id="s-esp"></p><dl id="s-stats"></dl></div></div>
+    <div class="col reglas"><fieldset id="s-azotea"><legend>Vota la azotea</legend></fieldset><fieldset id="s-reglas"><legend>Reglas de la casa</legend></fieldset></div>
+    <div class="col listo"><button id="b-listo" class="grande">¡Listo!</button><p id="s-espera"></p><button id="b-salir1" class="texto">Volver al cartel</button></div>
+  </div>
+</section>
+
+<section id="pelea" aria-label="Marcador"><div id="reloj"></div><div id="placas"></div><div id="ayuda"></div><button id="b-pausa" aria-label="Pausa"><i></i><i></i></button></section>
+<p id="nota" role="status"></p>
+<div id="grito" aria-live="polite"></div>
+
+<section id="final" class="cartel" aria-label="Resultado"><p class="antes">Se acabó la función</p><h2 id="r-quien"></h2><p id="r-kao"></p><p id="r-frase"></p><table><thead><tr><th></th><th>Fuera</th><th>Caídas</th><th>Daño</th></tr></thead><tbody id="r-tabla"></tbody></table><button id="b-otra" class="grande">¡Revancha!</button><p id="r-falta" role="status"></p><p id="r-sig"></p><button id="b-salir2" class="texto">Volver al cartel</button></section>
+
+<div id="tactil" aria-hidden="true"><div class="palanca"><i></i></div><div class="botones"><button data-b="S">Especial</button><button data-b="E">Esquive</button><button data-b="G">Agarre</button><button data-b="J">Salto</button><button data-b="H">Golpe</button></div></div>
+
+<dialog id="pausa"><h2>Tiempo fuera</h2><p id="p-nota"></p><div class="dos"><div><h3>Controles</h3><dl id="p-teclas"></dl></div><div><h3>Ajustes</h3><label>Efectos y público<input id="a-sfx" type="range" min="0" max="1" step=".05"></label><label>Música<input id="a-mus" type="range" min="0" max="1" step=".05"></label><label class="si"><input id="a-sac" type="checkbox">Sacudidas y destellos</label><label class="si"><input id="a-ayu" type="checkbox">Mostrar las teclas en la pelea</label></div></div><div class="fin"><button id="b-seguir" class="grande">Seguir</button><button id="b-salir3" class="texto">Volver al cartel</button></div></dialog>
+<noscript>Este juego necesita JavaScript.</noscript>
+</body>
+</html>

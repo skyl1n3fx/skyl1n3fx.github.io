@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Planetinta</title>
+<meta name="description" content="Gotas de pintura que se disputan un planeta diminuto. Juego 3D multijugador en el navegador, gratis y sin instalar nada.">
+<meta name="theme-color" content="#cdeaf0">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/modak.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script src="vendor/peerjs.min.js" defer></script>
+</head>
+<body data-mode="menu">
+<canvas id="view" aria-label="Planeta de juego"></canvas>
+<canvas id="splash" aria-hidden="true"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<section id="hud">
+  <div id="top">
+    <div id="clock">2:00</div>
+    <div id="tube" aria-label="Reparto del planeta"></div>
+    <p id="tip" role="status"></p>
+  </div>
+  <ol id="rank"></ol>
+  <div id="corner">
+    <button id="bPause" class="round" aria-label="Pausa y ajustes" title="Pausa (Esc)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="bEmo" class="round" aria-label="Gestos">^o^</button>
+    <button id="chip" class="pill" hidden><span>Sala</span> <b id="chipCode"></b> <span id="chipDo">Copiar enlace</span></button>
+  </div>
+  <div id="faces" hidden></div>
+  <div id="feed" role="log"></div>
+  <div id="pop"></div>
+  <div id="count"></div>
+  <div id="powers"></div>
+  <canvas id="map" width="320" height="320" aria-label="Mapa del planeta entero"></canvas>
+  <button id="dash" aria-label="Embestida"><i></i><svg viewBox="0 0 64 64"><path d="M46 14C34 15 20 22 14 34c-5 10 3 19 13 15 13-5 21-20 19-35z"/><path d="M7 26l8-5M9 43l5-3M22 57l3-5"/></svg><span>Espacio</span></button>
+  <ul id="legend" class="keys"></ul>
+  <div id="stick"><i></i></div>
+</section>
+
+<main id="menu">
+  <h1>Planetinta</h1>
+  <p class="lead">Encierra un trozo de planeta con tu pintura y todo lo de adentro es tuyo.</p>
+  <div class="who">
+    <label for="name">Tu gota se llama</label>
+    <input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Gota">
+    <div id="colors" role="radiogroup" aria-label="Color de tu gota"></div>
+  </div>
+  <div class="go">
+    <button id="bPlay" class="main">Jugar ahora</button>
+    <button id="bCreate" class="pill">Crear sala</button>
+    <button id="bCode" class="pill">Entrar con código</button>
+    <button id="bSolo" class="pill">Solo con bots</button>
+  </div>
+  <p class="more"><button id="bHow" class="link">Cómo se juega</button><button id="bSet" class="link">Ajustes</button></p>
+</main>
+
+<section id="result" hidden>
+  <p id="face"></p>
+  <h2 id="verdict"></h2>
+  <ol id="board"></ol>
+  <p id="stats"></p>
+  <div class="row"><button id="bAgain" class="main">Otra ronda ya</button><button id="bLeave" class="pill">Volver al menú</button></div><p id="again"></p>
+</section>
+
+<div id="veil" hidden>
+  <section class="card" id="dWait" hidden><h2>Buscando planeta</h2><p id="waitText">Un momento, estamos mezclando los colores.</p><div class="drip"><i></i><i></i><i></i></div><button class="pill" id="bCancel">Cancelar</button></section>
+  <section class="card" id="dCode" hidden><h2>Entrar con código</h2><p>Escribe las cinco letras que te pasaron.</p><form id="fCode"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala" placeholder="ABCDE"><button class="main">Entrar</button></form><p id="codeErr" role="alert"></p><button class="pill close">Volver</button></section>
+  <section class="card" id="dRoom" hidden><h2>Tu sala está abierta</h2><p>Pasa este código o el enlace. Quien llegue ocupa el lugar de un bot.</p><output id="roomCode"></output><p id="roomWho" role="status"></p><div class="row"><button class="pill" id="bCopy">Copiar enlace</button><button class="main" id="bBegin">A pintar</button></div></section>
+  <section class="card wide" id="dHow" hidden><h2>Cómo se juega</h2>
+    <div class="how">
+      <div><svg viewBox="0 0 120 90"><path class="ink" d="M60 14c26 0 42 14 42 32S84 78 58 78 18 64 18 45c0-14 12-25 26-29"/><circle class="soft" cx="60" cy="46" r="21"/><path class="drop" d="M50 2c3 5 8 9 8 14a8 8 0 0 1-16 0c0-5 5-9 8-14z"/></svg><h3>Cierra lazos</h3><p>Tu gota pinta por donde pasa. Si tu pintura rodea una zona de hasta 160 losetas, se vuelve tuya entera.</p></div>
+      <div><svg viewBox="0 0 120 90"><path class="ink thin" d="M14 60h26M10 45h22M18 30h20"/><path class="drop" d="M84 24C70 24 50 32 44 46c-4 11 5 19 16 15 14-5 24-21 24-37z"/><path class="soft" d="M98 38l12-8M100 52l14 2M92 66l8 12"/></svg><h3>Embiste</h3><p>Atropella a un rival y queda hecho un charco un par de segundos. Toda embestida termina en un manchón.</p></div>
+      <div><svg viewBox="0 0 120 90"><path class="ink" d="M24 58c0-22 16-38 36-38s36 16 36 38-20 24-36 24-36-2-36-24z"/><circle class="soft" cx="60" cy="54" r="22"/><path class="face" d="M50 48l7 7m0-7l-7 7M64 48l7 7m0-7l-7 7"/></svg><h3>Atrapa</h3><p>Los rivales que queden dentro de un lazo de 12 losetas o más también terminan salpicados.</p></div>
+    </div>
+    <p class="powers-how"><b>Brocha</b> pinta más ancho. <b>Turbo</b> corre más. <b>Bomba</b> estalla al tomarla. <b>Escudo</b> aguanta un golpe. Sobre tu color corres más; sobre el ajeno, menos.</p>
+    <ul class="keys" id="howKeys"></ul>
+    <button class="main close">Entendido</button></section>
+  <section class="card" id="dSet" hidden><h2 id="setTitle">Ajustes</h2><p id="setNote"></p>
+    <label class="opt">Efectos <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+    <label class="opt">Música <input type="range" id="mus" min="0" max="1" step="0.05"></label>
+    <label class="opt">Sacudidas de cámara <input type="checkbox" id="shake"></label>
+    <label class="opt">Calidad <select id="qual"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Ligera</option></select></label>
+    <ul class="keys" id="setKeys"></ul>
+    <div class="row"><button class="pill" id="bExit">Salir al menú</button><button class="main close" id="bResume">Listo</button></div></section>
+</div>
+<div id="toast" role="status"></div>
+<noscript>Planetinta necesita JavaScript para funcionar.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
