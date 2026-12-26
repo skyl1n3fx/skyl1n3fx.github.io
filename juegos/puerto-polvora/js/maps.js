@@ -189,10 +189,81 @@ function iquique() {
     pickups: at([[0, -26, 5.5, 'rk'], [0, 7, 1, 'rk'], [-27, 23.5, 1, 'rk'], [0, 12.2, 4, 'hp'], [0, -3.5, 2.5, 'hp'], [-22.5, -16, 1, 'hp'], [22.5, -16, 1, 'hp'], [25.5, 28, 3, 'hp']]) };
 }
 
+// ---------- Puente Alto: el barrio bajo el viaducto, con la cordillera nevada al fondo ----------
+// Sitios que comparten el choque y el decorado. Puesto: [x, z, color]; árbol: [x, z, color]
+const TOLDOS = [0xd8432f, 0x2f78b8, 0xf0b62e, 0x3f9a5c, 0xe87a2c];
+export const BARRIO = {
+  puestos: [8, 14].flatMap((x, f) => [-11, -7, -3, 1, 5].map((z, i) => [x, z, TOLDOS[(i + f * 2) % 5]])),
+  arboles: [[-16.5, -10.5, 0xf2b3c4], [-9.5, -4.5, 0x6f9a4a], [-17.5, 1.5, 0x5d8c48], [-6.5, 9.5, 0xf5c3cf], [3.5, 8.5, 0x7fa650], [4.5, -5.5, 0xf2b3c4], [-9.5, 18.5, 0x6f9a4a], [15.5, 28.5, 0x5d8c48], [30.5, 22.5, 0xf5c3cf]],
+  autos: [[7, 25, 0x1d2023, 1], [23, 24, 0x9c2f2a, 0], [21, -16, 0xd9d6cc, 0], [-19, -19.5, 0x2f5f8c, 0]], // el último dato marca al colectivo
+};
+function puenteAlto() {
+  const { solids, windows, B, crate, wallX, wallZ, stairs } = kit(), horm = 0xc2bcae, crema = 0xf0e2c4, acero = 0x46525a, peld = [0xb3aea2, 0x9d988d];
+  // Viaducto: andén a 5 m, con la vía justo detrás del límite de juego
+  B(-32, -32, 32, -25, 4.2, 5, 'stone', horm);
+  for (const x of [-27, -18, 18, 27]) B(x - 1, -30, x + 1, -27.4, 0, 4.2, 'stone', 0xa9a498);
+  for (const s of [-1, 1]) {
+    const m = (a, z0, b, z1, ...r) => B(Math.min(a * s, b * s), z0, Math.max(a * s, b * s), z1, ...r);
+    stairs('x', 4 * s, -25, -22, s, 0, 10, peld); m(14, -25, 17.12, -21.88, 4.7, 5, 'stone', horm); m(14, -22, 17, -21.88, 5, 5.95, 'rail', acero); m(17, -25, 17.12, -21.88, 5, 5.95, 'rail', acero);
+    m(7.5, -25.4, 13, -25, 5, 5.95, 'stone', crema); m(3, -25.07, 7.5, -25, 5, 5.95, 'rail', acero); m(17.2, -25.4, 20.4, -25, 5, 5.95, 'stone', crema); m(24.5, -25.4, 28, -25, 5, 5.95, 'stone', crema);
+    for (const x of [4, 12]) m(x - 0.3, -28.9, x + 0.3, -28.3, 5, 8.4, 'metal', acero);
+    m(6.5, -28.9, 9.5, -28.2, 5, 5.5, 'wood', 0xb07a45); m(20, -29.5, 21.6, -28, 5, 6.3, 'metal', 0x5f7d8a); crate(26.5 * s, -27.5, 5); crate(27.9 * s, -27.3, 5, 1.1); m(23.4, -31.9, 24.6, -30.4, 5, 6.9, 'metal', 0xb9b4a8);
+  }
+  B(-1.6, -28, 1.6, -25.2, 5, 7.8, 'metal', 0x6f8f98); B(13, -31.9, 14.4, -31, 5, 7, 'metal', 0xc8402b); B(-15, -32, 15, -25.4, 8.4, 8.5, 'flat', 0xdedbd0);
+  // Boletería bajo el andén
+  wallX(-8, 8, -25.2, 0, 4.2, crema, [[-2, 2]], 'stone'); for (const x of [-7.8, 7.8]) wallZ(-32, -25.4, x, 0, 4.2, crema, [[-30.5, -27.5]], 'stone');
+  for (const x of [-4, 0, 4]) B(x - 0.07, -28.6, x + 0.07, -27.2, 0, 1, 'metal', 0x9aa5a8); B(3.4, -31.9, 7.4, -30.6, 0, 2.4, 'wood', 0x2f7f86);
+  // Blocks de cuatro pisos con pasaje abajo, callejón detrás y escalera por fuera
+  const block = (x0, z0, x1, z1, p0, p1, c) => { B(x0, z0, x1, p0, 0, 2.5, 'stone', c); B(x0, p1, x1, z1, 0, 2.5, 'stone', c); B(x0, z0, x1, z1, 2.5, 10, 'stone', c); };
+  const torre = (f, s, za, d) => {
+    const X = (a, b) => [Math.min(f + a * s, f + b * s), Math.max(f + a * s, f + b * s)], box = (a, b, z0, z1, ...r) => B(X(a, b)[0], Math.min(z0, z1), X(a, b)[1], Math.max(z0, z1), ...r);
+    for (const y of [0, 5]) { stairs('z', za, ...X(2, 4), d, y, 5, peld); stairs('z', za + 5 * d, ...X(0, 2), -d, y + 2.5, 5, peld); }
+    for (const [y, a, z] of [[2.5, za + 5 * d, za + 7 * d], [5, za - 2 * d, za], [7.5, za + 5 * d, za + 7 * d], [10, za - 2 * d, za]]) {
+      box(0, 4.12, a, z, y - 0.3, y, 'stone', horm); box(4, 4.12, a, z, y, y + 0.95, 'rail', acero);
+      const e = z === za ? a : z, k = z === za ? -d : d; if (y !== 5) box(0, 4, e, e + 0.12 * k, y, y + 0.95, 'rail', acero);
+    }
+  };
+  block(-30, -14, -24, 5, -12, -9, 0xe3b27c); torre(-24, 1, -6, 1);
+  block(24, -14, 30, 5, 1, 4, 0xd98f78); torre(24, -1, -1, -1);
+  for (const [s, t] of [[-1, -7], [1, 0]]) {
+    const m = (a, z0, b, z1, ...r) => B(Math.min(a * s, b * s), z0, Math.max(a * s, b * s), z1, ...r);
+    for (const [a, b] of [[-13.5, t - 2.5], [t + 2.5, 4.5]]) if (b - a > 2) m(24, a, 24.3, b, 10, 10.95, 'stone', crema); m(24, -14, 30, -13.7, 10, 10.95, 'stone', crema); m(29.7, -9, 30, -1, 10, 10.95, 'stone', crema);
+    m(26, t - 5.2, 28, t - 3.2, 10, 12.1, 'metal', 0x8d9aa0); m(25.6, t + 3.2, 27.4, t + 4.6, 10, 11.4, 'wood', 0xb07a45); crate(28.6 * s, t + 0.4, 10, 1.1);
+  }
+  // Pasarela del block al andén; al otro lado se baja al techo del almacén
+  B(-23.15, -25, -20.85, -8, 4.7, 5, 'metal', acero); for (const x of [-23.15, -21]) B(x, -25, x + 0.15, -8, 5, 5.95, 'rail', acero);
+  B(-23, -18.2, -22, -17, 5, 6.2, 'wood', 0x2f7f86); B(-22, -13, -21, -11.8, 5, 6.2, 'wood', 0x2f7f86); B(-24, -8.12, -23.15, -8, 5, 5.95, 'rail', acero); B(-20.85, -8.12, -20, -8, 5, 5.95, 'rail', acero);
+  B(21.88, 1, 24, 5, 4.7, 5, 'stone', horm); B(21.88, 1, 22, 5, 5, 5.95, 'rail', acero); B(20, 1, 21.88, 1.12, 5, 5.95, 'rail', acero); stairs('z', 9, 22, 24, -1, 3, 4, peld);
+  // Almacén de barrio
+  wallX(18, 28, 9.2, 0, 2.7, 0x3f8f9a, [[19.4, 21.6], [24, 26.4, 2.1, 1.1]], 'stone'); wallX(18, 28, 17.8, 0, 2.7, 0x3f8f9a, [[18.8, 21.2]], 'stone');
+  wallZ(9, 18, 18.2, 0, 2.7, 0x3f8f9a, [[11, 13.2], [14.6, 16.8, 2.1, 1.1]], 'stone'); wallZ(9, 18, 27.8, 0, 2.7, 0x3f8f9a, [[11.8, 14.2]], 'stone'); B(17.7, 8.8, 28.3, 18, 2.7, 3, 'wood', 0xc9b79a);
+  stairs('x', 28, 18, 20, -1, 0, 6, peld); B(23.9, 15.2, 27.5, 15.9, 0, 1.05, 'wood', 0x9a6a3f); B(22, 12, 22.6, 15, 0, 1.9, 'wood', 0x9a6a3f); B(25, 11, 26.8, 12.8, 3, 4.7, 'metal', 0x2f5f8c); B(17.7, 10.4, 18, 16.6, 3, 3.95, 'wood', 0xe0532f); crate(20, 15.5, 3, 1.2);
+  // Feria libre: dos filas de puestos con el pasillo al medio
+  for (const [x, z, c] of BARRIO.puestos) { B(x, z, x + 2, z + 3, 0, 0.95, 'wood', 0x9b7146); B(x - 0.6, z - 0.35, x + 2.6, z + 3.35, 2.9, 3, 'flat', c); }
+  crate(12, -8.6, 0, 0.9); crate(12.2, 3, 0, 0.9); crate(18.2, -8); crate(18, 3.6, 0, 1.1); crate(6.4, 2.4, 0, 1.1); crate(12, 10.5);
+  // Plaza: glorieta, quiosco, jardineras, árboles y juegos
+  B(-6, -4, 1, 3, 0, 0.5, 'stone', 0xc99f7c); B(-5, -3, 0, 2, 0.5, 1, 'stone', 0xdcb792); for (const x of [-5, -0.35]) for (const z of [-3, 1.65]) B(x, z, x + 0.35, z + 0.35, 1, 3.9, 'metal', 0x2d5d4c); B(-5.5, -3.5, 0.5, 2.5, 3.9, 4.1, 'metal', 0xb8402e);
+  B(0, -11.4, 3, -9, 0, 2.6, 'metal', 0x2d6a55); B(-16, -9, -11, -6.6, 0, 0.5, 'stone', crema); B(-4, 6, 1, 8, 0, 0.5, 'stone', crema); B(-13, -1, -10.8, 1.2, 0, 1.2, 'stone', 0x7f9bb0);
+  for (const [x, z] of BARRIO.arboles) B(x - 0.24, z - 0.24, x + 0.24, z + 0.24, 0, 3.4, 'wood', 0x6d4f38);
+  stairs('x', -19, 6, 8, 1, 0, 3, [0xe9a92c, 0xd8432f]); B(-16, 6, -14, 8, 0, 1.5, 'wood', 0x2f78b8); B(-12, 10, -9, 10.5, 0, 0.6, 'wood', 0xe9a92c);
+  // Avenida: micro, paradero y autos
+  B(-10, -20, 1, -17.4, 0.35, 3.1, 'flat', 0xf1efe8); B(-12, -12.3, -7, -12.1, 0, 2.4, 'metal', 0x8fb4bd); B(-12.2, -14, -6.8, -12, 2.5, 2.62, 'flat', 0x2f7f86); B(-11, -13, -8, -12.5, 0, 0.5, 'wood', 0xb07a45);
+  for (const [x, z, c] of BARRIO.autos) { B(x - 2.1, z - 0.9, x + 2.1, z + 0.9, 0.25, 0.95, 'flat', c); B(x - 1.1, z - 0.8, x + 1.3, z + 0.8, 0.95, 1.5, 'flat', c); }
+  crate(12, -15.4); crate(29, -18.5); crate(-30, -18); crate(-28.6, -18.2, 0, 1.1); crate(8.2, -19);
+  // Multicancha: la reja frena los cuerpos, no las balas; las graderías miran a los arcos
+  for (const [a, z, c, d] of [[-32, 13, -21, 13.07], [-17, 13, -12, 13.07], [-12.07, 13, -12, 19], [-12.07, 23, -12, 30.6]]) B(a, z, c, d, 0, 3, 'none', 0);
+  stairs('z', 17, -30, -22, -1, 0, 3, [0xd9c9a8, 0xc7b693]); B(-22.6, 21.4, -20.4, 22.6, 0, 1.2, 'stone', 0x3a6ea5); B(-28, 26, -25, 26.8, 0, 1.1, 'wood', 0xe9a92c); B(-17.4, 17, -16.6, 20, 0, 1.1, 'wood', 0xe9a92c); crate(-16, 27.4);
+  // Muros pintados y cosas de la calle al sur
+  B(-8, 14, -2, 14.4, 0, 3, 'stone', crema); B(13, 20, 13.4, 26, 0, 2.7, 'stone', crema); B(2.4, 14.4, 4.4, 15.6, 0, 1.1, 'metal', 0xe0532f); B(-9, 25.4, -7, 26.6, 0, 1.3, 'metal', 0x3f7a52); crate(-4, 24.5); crate(2.6, 24.6, 0, 1.1); crate(10, 15.5); crate(18, 27.5); crate(28, 26); crate(28.3, 27.4, 0, 1.1); crate(30.3, 11); crate(-30.6, 9.4); crate(-25, 9); crate(-19.5, 10.5, 0, 1.1);
+  return { solids, windows, spawns: at([[-29.5, -30.5, 5], [30, -30.5, 5], [-10.5, -30.5, 5], [10.5, -30.5, 5], [-27, -1, 10], [27, 2, 10], [-22, -28, 0], [22, -28, 0], [-5.5, -27, 0], [-31, 0, 0], [31, -6, 0], [-29, 28.5, 0], [29.5, 29, 0], [0, 28.5, 0], [0, 21, 0], [-15, 23.5, 0], [20, 21.5, 0], [30.5, 17, 0]]),
+    pickups: at([[-2.5, -0.5, 1, 'rk'], [27, -11, 10, 'rk'], [-24, 24, 0, 'rk'], [-27, 3, 10, 'hp'], [0, -30, 0, 'hp'], [-5.5, -30.5, 5, 'hp'], [25.5, 13.5, 0, 'hp'], [12, -3.5, 0, 'hp']]) };
+}
+
 export const MAPS = [
   { name: 'Puerto', line: 'Contenedores, terrazas y micros al atardecer' },
   { name: 'Varadero', line: 'Barcos encallados bajo la luna', build: varadero },
   { name: 'Salitrera', line: 'Un pueblo fantasma en pleno desierto', build: salitrera },
   { name: 'Glaciar', line: 'Una base polar bajo la aurora', build: glaciar },
   { name: 'Combate Naval de Iquique', line: 'La Esmeralda y el Huáscar, 21 de mayo de 1879', build: iquique },
+  { name: 'Puente Alto', line: 'Feria, blocks y metro al pie de la cordillera', build: puenteAlto },
 ];
