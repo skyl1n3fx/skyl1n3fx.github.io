@@ -4,9 +4,10 @@ import { COLORS as C } from './world.js';
 import { THEMES, decorate, sky as skyOf } from './themes.js';
 import { SALAR } from './salar.js';
 import { VISTA } from './salar-vista.js';
+import { relieve } from './luz.js';
 
 const PAINT = [0xc8402b, 0x1f7f8c, 0xe9a92c, 0x2c5fa3, 0xe58a8f, 0x7dbb9a, 0xf0e2c4, 0xe06f2b, 0x9c5a86, 0xd9d3c3, 0x5b9bbf, 0xf2c84b];
-export const SUN = new T.Vector3(-0.62, 0.5, 0.6).normalize();
+export const SUN = new T.Vector3(-0.62, 0.42, 0.6).normalize();
 let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const pick = a => a[Math.floor(rnd() * a.length)];
 
@@ -35,11 +36,28 @@ const TEX = {
   cobble: () => tex(512, (g, s) => { g.fillStyle = '#8b8278'; g.fillRect(0, 0, s, s); const n = 12, w = s / n; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const v = 205 + rnd() * 50; g.fillStyle = `rgb(${v},${v - 8 * rnd()},${v - 16 * rnd()})`; g.beginPath(); g.roundRect(((c + (r % 2) * 0.5) * w) % s + 2, r * w + 2, w - 4, w - 4, 9); g.fill(); } speckle(g, s, 1200, 0.1); }),
 };
 
+const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+let vecino = null; // función que dice si al otro lado de un borde hay más muro
+function vecinos(world) {
+  const H = world.half, S = (world.base || world).solids.filter(s => s.kind !== 'none' && s.kind !== 'rail' && s.kind !== 'bus'), G = new Map(); for (const s of S) for (let x = Math.floor(s.x0 / 4); x <= s.x1 / 4; x++) for (let z = Math.floor(s.z0 / 4); z <= s.z1 / 4; z++) { const k = x * 1000 + z; G.get(k)?.push(s) || G.set(k, [s]); }
+  return (a, b, dentro, n) => { // a-b es el borde; `dentro` queda hacia el otro lado de la cara
+    const m = [0, 1, 2].map(i => (a[i] + b[i]) / 2); if (Math.abs(m[0]) > H || Math.abs(m[2]) > H) return false; const e = [0, 1, 2].map(i => b[i] - a[i]), L = dist(a, b) || 1, w = [0, 1, 2].map(i => dentro[i] - a[i]), k = (w[0] * e[0] + w[1] * e[1] + w[2] * e[2]) / L / L, o = w.map((v, i) => v - e[i] * k), l = Math.hypot(...o) || 1;
+    const p = m.map((v, i) => v - o[i] / l * 0.03), en = r => { const x = p[0] + n[0] * r, y = p[1] + n[1] * r, z = p[2] + n[2] * r; return G.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4))?.some(s => x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && z > s.z0 && z < s.z1); }; return !!(en(-0.03) || en(0.03));
+  };
+}
+// Cosas que brillan dentro de la plaza de juego, para bañar de luz lo que tienen cerca
+function focos({ p, c }, H = 35) {
+  const out = []; for (let i = 0; i < p.length; i += 72) { let x = 0, y = 0, z = 0, a = [9e9, 9e9, 9e9], b = [-9e9, -9e9, -9e9]; for (let k = 0; k < 72; k++) { const v = p[i + k]; a[k % 3] = Math.min(a[k % 3], v); b[k % 3] = Math.max(b[k % 3], v); } [x, y, z] = a.map((v, k) => (v + b[k]) / 2); if (Math.abs(x) > H || Math.abs(z) > H || y > 15) continue; const farol = b[0] - a[0] < 0.5 && b[2] - a[2] < 0.5; out.push({ x, y, z, r: c[i], g: c[i + 1], b: c[i + 2], k: farol ? 1 : 0.4, R: farol ? 9 : 5 }); } return out;
+}
+
 class Batch { // junta muchas cajas en una sola malla
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.e = []; }
   quad(a, b, c, d, n, uv, col) {
     const k = this.p.length / 3;
     for (const v of [a, b, c, d]) { this.p.push(...v); this.n.push(...n); this.c.push(col.r, col.g, col.b); }
+    // Distancia a cada borde de la cara; si la cara sigue en otra caja, ese borde no cuenta
+    const w = dist(a, b), h = dist(a, d), t = vecino, x = t && t(b, c, a, n) ? 99 : 0, y = t && t(a, d, b, n) ? 99 : 0, z = t && t(a, b, d, n) ? 99 : 0, q = t && t(d, c, a, n) ? 99 : 0;
+    this.e.push(y, w + x, z, h + q, w + y, x, z, h + q, w + y, x, h + z, q, y, w + x, h + z, q);
     this.u.push(...uv); this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   box(x0, y0, z0, x1, y1, z1, color, fit = 0) {
@@ -62,7 +80,7 @@ class Batch { // junta muchas cajas en una sola malla
   mesh(mat, shadow = true) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i);
+    g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); if (this.e.length * 3 === this.p.length * 4) g.setAttribute('borde', new T.Float32BufferAttribute(this.e, 4)); // los decorados que añaden triángulos sueltos no llevan bordes
     const m = new T.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
   }
 }
@@ -82,7 +100,7 @@ function water(uT, fog, deep, shallow, glint, sun, night) {
       void main(){vec2 p=w.xz;float d=distance(cameraPosition,w);float f=1./(1.+d*.012);
       vec2 g=vec2(cos(p.x*.55+t*1.1+sin(p.y*.31+t*.6)*1.6)+.6*cos(p.x*1.7-p.y*1.1+t*1.9),cos(p.y*.73-t*.9+sin(p.x*.27)*1.8)+.6*cos(p.y*1.9+p.x*.8-t*1.6))*.11*f;
       vec3 n=normalize(vec3(g.x,1.,g.y)),v=normalize(cameraPosition-w);float fr=pow(1.-max(dot(n,v),0.),4.);
-      vec3 c=mix(a,b,clamp(g.x*3.+.5,0.,1.));c=mix(c,r,fr*.6);c+=r*pow(max(dot(reflect(-v,n),sun),0.),120.)*k;
+      vec3 c=mix(a,b,clamp((g.x+g.y)*1.5+.5,0.,1.));c=mix(c,r,fr*.6);c+=r*pow(max(dot(reflect(-v,n),sun),0.),120.)*k;
       c=mix(c,fog,smoothstep(120.,480.,d));gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -91,17 +109,29 @@ function water(uT, fog, deep, shallow, glint, sun, night) {
 
 // Devuelve { root, fog, tick, exposure, key, fill }: un mapa completo, listo para mostrar u ocultar
 let mats = null;
+const suave = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, junta = (v, n, w) => { const f = (((v * n) % 1) + 1) % 1; return suave(Math.min(f, 1 - f), 0, w); }, onda = (u, v, a, b, f = 0) => Math.sin(6.2832 * (u * a + v * b) + f);
+const ALTURA = { // alturas que calzan con el dibujo de cada textura
+  metal: u => 0.5 + 0.5 * Math.cos(6.2832 * (8 * u - 0.38)),
+  wood: (u, v) => junta(v, 6, 0.09) + 0.05 * onda(u, v, 1, 41) + 0.04 * onda(u, v, 2, 67, 1),
+  stone: (u, v) => { const r = Math.floor((1 - v) * 4); return Math.min(junta(v, 4, 0.05), junta(u - (1 - (r % 2)) * 0.25, 2, 0.025)) + 0.03 * onda(u, v, 9, 7) * onda(u, v, -5, 11); },
+  sand: (u, v) => 0.5 + 0.3 * onda(0, v, 0, 9, onda(u, 0, 1, 0) * 1.4 + onda(u, 0, 3, 0) * 0.4),
+  snow: (u, v) => 0.4 * onda(u, v, 1, 2) * onda(u, v, 2, -1, 2) + 0.12 * onda(u, v, 5, 3) * onda(u, v, -4, 6),
+  cobble: (u, v) => { const w = 1 - v, r = Math.floor(w * 12), x = junta(u - (r % 2) / 24, 12, 0.3), y = junta(w, 12, 0.3); return Math.sqrt(x * y); },
+}, FUERZA = { metal: 2.1, wood: 1.1, stone: 1.3, sand: 0.9, snow: 1.6, cobble: 1.5 };
+export const materiales = () => materials();
 function materials() {
   if (mats) return mats; mats = {};
   for (const k in TEX) mats[k] = new T.MeshStandardMaterial({ map: TEX[k](), vertexColors: true, roughness: k === 'metal' ? 0.62 : 0.92, metalness: k === 'metal' ? 0.12 : 0 });
+  for (const k in TEX) mats[k].userData.relieve = relieve(256, ALTURA[k], FUERZA[k]);
   mats.flat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
   mats.glow = new T.MeshBasicMaterial({ vertexColors: true });
+  for (const k in mats) if (k !== 'glow') mats[k].defines.LZ_BORDE = ''; mats.metal.defines.LZ_METAL = '';
   return mats;
 }
 
 export function buildScene(world, parent) {
   const scene = new T.Group(), theme = world.id === SALAR ? VISTA : THEMES[world.id], mats = theme?.mats ? theme.mats(materials(), tex, world) : materials(); parent.add(scene);
-  const b = Object.fromEntries(Object.keys(mats).map(k => [k, new Batch()]));
+  const b = Object.fromEntries(Object.keys(mats).map(k => [k, new Batch()])); vecino = vecinos(world);
 
   // Suelo de adoquines
   if (theme?.wet || theme?.own) { /* el fondo es el mar */ } else if (theme) b[theme.ground[0]].box(-34, -2, -34, 34, 0, 31, theme.ground[1]); else b.cobble.box(-34, -2, -18, 34, 0, 31, 0xc7b49a);
@@ -123,7 +153,9 @@ export function buildScene(world, parent) {
       continue;
     }
     const crate = s.kind === 'wood' && color === C.madera && x1 - x0 < 1.6;
-    b[s.kind]?.box(x0, y0, z0, x1, y1, z1, color); // las clases sin material las dibuja el decorado de su mapa
+    // En las esquinas dos muros comparten plano y parpadean: el delgado en X se retira unos milímetros
+    const roce = z => (x1 - x0 < 0.5 && z1 - z0 > 0.5 && (world.base || world).solids.some(o => o !== s && (o.z0 === z || o.z1 === z) && o.x1 - o.x0 > 0.5 && o.x0 < x1 && o.x1 > x0 && o.y0 < y1 && o.y1 > y0) ? 0.006 : 0), r0 = roce(z0), r1 = roce(z1);
+    b[s.kind]?.box(x0, y0, z0 + r0, x1, y1 - (r0 || r1 ? 0.004 : 0), z1 - r1, color); // las clases sin material las dibuja el decorado de su mapa
     if (crate) for (const [a, c] of [[x0, z0], [x1 - 0.12, z0], [x0, z1 - 0.12], [x1 - 0.12, z1 - 0.12]]) {
       b.wood.box(a - 0.03, y0, c - 0.03, a + 0.15, y1 + 0.02, c + 0.15, 0x7d5230);
     }
@@ -226,7 +258,7 @@ export function buildScene(world, parent) {
       void main(){vec2 p=w.xz;float d=distance(cameraPosition,w);float f=1./(1.+d*.012);
       vec2 g=vec2(cos(p.x*.55+t*1.1+sin(p.y*.31+t*.6)*1.6)+.6*cos(p.x*1.7-p.y*1.1+t*1.9),cos(p.y*.73-t*.9+sin(p.x*.27)*1.8)+.6*cos(p.y*1.9+p.x*.8-t*1.6))*.11*f;
       vec3 n=normalize(vec3(g.x,1.,g.y)),v=normalize(cameraPosition-w);float fr=pow(1.-max(dot(n,v),0.),4.);
-      vec3 c=mix(vec3(.02,.20,.25),vec3(.05,.40,.43),clamp(g.x*3.+.5,0.,1.));c=mix(c,vec3(.98,.72,.5),fr*.75);
+      vec3 c=mix(vec3(.02,.20,.25),vec3(.05,.40,.43),clamp((g.x+g.y)*1.5+.5,0.,1.));c=mix(c,vec3(.98,.72,.5),fr*.75);
       float s=pow(max(dot(reflect(-v,n),sun),0.),140.);c+=vec3(1.,.78,.45)*s*1.8;
       c=mix(c,fog,smoothstep(150.,560.,d));gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
@@ -239,9 +271,9 @@ export function buildScene(world, parent) {
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       float fb(vec2 p){float a=0.,k=.5;for(int i=0;i<5;i++){a+=n(p)*k;p=p*2.1+3.;k*=.5;}return a;}
-      void main(){vec3 e=normalize(d);float y=max(e.y,0.);vec3 c=mix(vec3(.97,.68,.42),vec3(.36,.64,.72),smoothstep(0.,.34,y));c=mix(c,vec3(.10,.33,.50),smoothstep(.25,1.,y));
+      void main(){vec3 e=normalize(d);float y=max(e.y,0.);vec3 c=mix(vec3(1.02,.62,.32),vec3(.44,.62,.72),smoothstep(0.,.4,y));c=mix(c,vec3(.10,.31,.55),smoothstep(.25,1.,y));
       float s=max(dot(e,sun),0.);c+=vec3(1.,.6,.3)*pow(s,7.)*.35;c+=vec3(1.,.9,.7)*smoothstep(.9988,.9993,s)*3.;
-      vec2 u=e.xz/(y+.13)*1.1+t*.006;float q=smoothstep(.5,.85,fb(u))*smoothstep(.02,.16,y);vec3 k=mix(vec3(.93,.62,.50),vec3(1.,.93,.82),smoothstep(-.05,.18,fb(u+sun.xz*.3)-fb(u)+.04));c=mix(c,k,q*.85);
+      vec2 u=e.xz/(y+.13)*1.1+t*.006;float q=smoothstep(.4,.7,fb(u))*smoothstep(.01,.14,y);vec3 k=mix(vec3(.56,.36,.50),vec3(1.12,.86,.66),smoothstep(-.02,.13,fb(u)-fb(u+sun.xz*.34)+.02));c=mix(c,k+vec3(.5,.22,.06)*pow(s,5.),q*.88);
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -251,7 +283,7 @@ export function buildScene(world, parent) {
 
   // Luz: sol bajo y cálido, relleno frío del cielo
   const sun = sunlight(0xffd9a8, 3.6, SUN);
-  scene.add(sun, new T.HemisphereLight(0xb9dcec, 0xb08a63, 1.55));
+  scene.add(sun, new T.HemisphereLight(0xb9d4ec, 0xb08a63, 1.9));
 
   // Gaviotas
   const gulls = [...Array(9)].map((_, i) => {
@@ -259,7 +291,7 @@ export function buildScene(world, parent) {
     const l = new T.Mesh(wing, m), r = new T.Mesh(wing, m); r.scale.x = -1; s.add(l, r); s.userData = { l, r, a: i * 0.7, R: 14 + i * 3.4, h: 15 + (i * 7) % 11, s: 0.16 + (i % 3) * 0.04 }; scene.add(s); return s;
   });
 
-  return { root: scene, fog: mist, exposure: 0.92, key: [0xffdcae, 3.2], fill: [0xc4e4f0, 1.9], tick: t => {
+  return { root: scene, focos: focos(b.glow), fog: mist, exposure: 1, key: [0xffdcae, 3.2], fill: [0xc4e4f0, 1.9], tick: t => {
     uT.value = t;
     const k = Math.sin(t * 0.12) * 0.5 + 0.5; car.position.copy(A).lerp(Z, k * k * (3 - 2 * k));
     for (const s of gulls) { const u = s.userData, a = u.a + t * u.s; s.position.set(Math.cos(a) * u.R, u.h + Math.sin(t + u.a), 18 + Math.sin(a) * u.R); s.rotation.y = -a - Math.PI; const f = Math.sin(t * 6 + u.a) * 0.45 * (Math.sin(t * 0.7 + u.a) > 0 ? 1 : 0.15); u.l.rotation.z = f; u.r.rotation.z = -f; }
@@ -277,8 +309,7 @@ function themed(world, scene, b, mats, th) {
   const uT = { value: 0 }, fog = new T.Color(th.fog[0]);
   const move = (th.decorate || decorate)(world.id, { world, scene, b, rnd, pick, uT, T0: tex, water: (a, c, g, k = 1.6) => water(uT, fog, a, c, g, th.sun, k) });
   for (const k in b) if (b[k].p.length) scene.add(b[k].mesh(mats[k], k !== 'glow'));
-  const sun = sunlight(...th.light, th.sun); scene.add(skyOf(th.sky, th.sun, uT), sun, sun.target, new T.HemisphereLight(...th.hemi));
-  return { root: scene, fog: new T.Fog(fog, th.fog[1], th.fog[2]), exposure: th.exposure, key: th.key, fill: [th.fill[0], th.fill[2]], tour: th.tour, tick: t => { uT.value = t; move(t); },
-    // En el mapa grande la sombra acompaña a la cámara, a saltos de un metro para que no tiemble
-    follow: th.own && (p => { const x = Math.round(p.x), z = Math.round(p.z); if (sun.target.position.x === x && sun.target.position.z === z) return; sun.target.position.set(x, 0, z); sun.position.copy(th.sun).multiplyScalar(80).add(sun.target.position); }) };
+  const sun = sunlight(...th.light, th.sun); scene.add(skyOf(th.sky, th.sun, uT), sun, new T.HemisphereLight(...th.hemi));
+  if (th.own) Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: -40, far: 200 }); // El Salar es más grande
+  return { root: scene, focos: focos(b.glow, world.half + 3), propia: th.propia, fog: new T.Fog(fog, th.fog[1], th.fog[2]), exposure: th.exposure, key: th.key, fill: [th.fill[0], th.fill[2]], tour: th.tour, tick: t => { uT.value = t; move(t); } };
 }

@@ -109,6 +109,7 @@ node test/events.net.cjs # dos navegadores ante los mismos eventos, con relevo d
 node test/events.ronda.cjs # dos navegadores y bots por los cinco mapas, con cambio de ronda en pleno evento
 node test/events.cjs   # capturas de cada evento (VISTA=390x844 para verlos como en un teléfono)
 node test/mapas.cjs 7  # capturas de un mapa, o de todos sin número
+node test/graficos.cjs shots/graficos 0,1 alta  # capturas fijas por mapa, con llamadas de dibujo y triángulos
 node test/arte/render.cjs puerto todo  # láminas de arte conceptual (ver arte/GUIA.md)
 ```
 
@@ -135,6 +136,9 @@ Para añadir un mapa: suma una entrada al final de `MAPS` y, si trae decorado pr
 | `js/coach.js` | tutorial de la primera partida |
 | `js/audio.js` | sonido y música, sintetizados |
 | `js/scene.js`, `js/actors.js`, `js/fx.js` | escenario, personajes, armas y efectos |
+| `js/modelos.js`, `js/humo.js` | formas de personajes y armas; humo, fuego y quemaduras |
+| `js/luz.js` | luz horneada, sombra fija, biseles, óxido y pozas |
+| `js/post.js`, `js/grafica.js` | pasada final; niveles de calidad y color de cada mapa |
 | `js/main.js` | control, cámara, HUD y menú |
 
 ### Eventos en un mapa nuevo
@@ -151,5 +155,7 @@ events: {
 ```
 
 En `own` caben `grua`, `marea`, `faro`, `tren`, `hielo` y `andanada`; `DECL`, en `js/events.js`, tiene un ejemplo de cada una. El anfitrión solo envía tipo, semilla, hora y autor: zonas, cajas, agua y gravedad se calculan igual en cada navegador, así que quien entra a mitad ve lo mismo.
+
+La calidad gráfica (Baja, Media, Alta) se elige sola según el equipo y se puede fijar en la pausa. Un mapa nuevo usa el color `base` de `TONOS` en `js/grafica.js` mientras no tenga el suyo.
 
 `vendor/` incluye three.js, PeerJS y la tipografía Saira con sus licencias.

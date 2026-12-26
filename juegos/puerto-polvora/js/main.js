@@ -4,8 +4,9 @@ import { MAPS } from './maps.js';
 import { WEAPONS, MAX_ROCKETS, dirOf, spreadDir, pelletDir, rayPlayer, splashDamage, falloff, heightOf, toSegment } from './weapons.js';
 import { knock, cleanName, LEVELS } from './match.js';
 import { buildScene } from './scene.js';
-import { Actor, buildGun, TINTS } from './actors.js';
+import { Actor, buildGun, brazo, TINTS } from './actors.js';
 import { FX } from './fx.js';
+import { Grafica } from './grafica.js';
 import * as audio from './audio.js';
 import { localSession, openCode, quickMatch, newCode, validCode } from './net.js';
 import { Coach } from './coach.js';
@@ -37,19 +38,20 @@ const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, power
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92; renderer.autoClear = false;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(78, 1, 0.08, 900); cam.rotation.order = 'YXZ';
 let world = theWorld(), stage = null, mapId = -1, items = []; const stages = [], fx = new FX(scene, world), carros = new Carros(scene, fx);
-let ratio = Math.min(devicePixelRatio || 1, 1.75), slowFrames = 0, frames = 0; renderer.shadowMap.autoUpdate = false;
+let ratio = Math.min(devicePixelRatio || 1, 1.75), slowFrames = 0; renderer.shadowMap.autoUpdate = false;
 const vscene = new T.Scene(), vcam = new T.PerspectiveCamera(58, 1, 0.01, 10);
 const vkey = new T.DirectionalLight(0xffdcae, 3.2), vfill = new T.HemisphereLight(0xc4e4f0, 0xa87f58, 1.9); vkey.position.set(-1, 2, 1.4); vscene.add(vkey, vfill);
 const rig = new T.Group(); vscene.add(rig);
 const sleeve = new T.MeshStandardMaterial({ roughness: 0.75 }), glove = new T.MeshStandardMaterial({ color: 0xe0a57e, roughness: 0.7 });
 const guns = WEAPONS.map((_, i) => {
-  const g = buildGun(i), hand = (x, y, z, rx, ry) => { const a = new T.Group(); const s = new T.Mesh(new T.BoxGeometry(0.095, 0.095, 0.34), sleeve), h = new T.Mesh(new T.BoxGeometry(0.078, 0.085, 0.11), glove); s.position.z = 0.24; h.position.z = 0.02; a.add(s, h); a.position.set(x, y, z); a.rotation.set(rx, ry, 0); g.add(a); return a; };
+  const g = buildGun(i), hand = (x, y, z, rx, ry) => { const a = brazo(sleeve, glove); a.position.set(x, y, z); a.rotation.set(rx, ry, 0); g.add(a); return a; };
   hand(0.005, -0.06, 0.05, 0.55, 0.25); const L = g.userData.left = hand(...(g.userData.hand || [-0.02, i === 3 ? -0.05 : -0.01, i === 3 ? -0.34 : -0.42, 0.5, -0.55]));
   g.userData.leftAt = L.position.clone(); g.scale.setScalar(0.8); g.visible = false; rig.add(g); return g;
 });
-const toss = buildThrow(sleeve, glove); rig.add(toss);
+const toss = buildThrow(sleeve, glove, brazo); rig.add(toss);
 const vflash = new T.Sprite(fx.flashMat.clone()); vflash.visible = false; vscene.add(vflash);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = vcam.aspect = w / h; cam.updateProjectionMatrix(); vcam.updateProjectionMatrix(); }
+const graf = new Grafica(renderer, scene, cam, vscene, vcam); graf.cambio = () => { slowFrames = 0; ratio = Math.min(devicePixelRatio || 1, 1.75); resize(); };
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(ratio, graf.tope)); renderer.setSize(w, h, false); cam.aspect = vcam.aspect = w / h; cam.updateProjectionMatrix(); vcam.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
 // Arpones y granadas en vuelo
@@ -67,11 +69,11 @@ function setMap(i) {
   if (i === mapId) return; mapId = i; world = theWorld(i);
   if (!stages[i]) { stages[i] = buildScene(world, scene); stages[i].items = makeItems(world, stages[i].root); }
   stages.forEach((s, k) => (s.root.visible = k === i)); stage = stages[i]; items = stage.items; scene.fog = stage.fog; fx.setWorld(world); volley.clear(); evs.setMap(world, stage);
-  renderer.toneMappingExposure = stage.exposure; vkey.color.set(stage.key[0]); vkey.intensity = stage.key[1]; vfill.color.set(stage.fill[0]); vfill.intensity = stage.fill[1]; renderer.shadowMap.needsUpdate = true;
+  renderer.toneMappingExposure = stage.exposure; vkey.color.set(stage.key[0]); vkey.intensity = stage.key[1]; vfill.color.set(stage.fill[0]); vfill.intensity = stage.fill[1]; graf.mapa(stage, world);
 }
 
 // Eventos de mapa: el dibujo, el aviso y la palanca. Las reglas están en events.js
-const evs = new EventView({ scene, fx, renderer, hud: $('hud'), calm, touch, note: (a, b) => note(a, b), send: m => ses.send(m), sound: (n, p) => { if (mode === 'play') audio.play(n, p && where(p)); }, boom: p => { fx.boom(p); if (mode === 'play') audio.play('boom', where(p)); boomShake(p); }, shake: (p, k) => { shake = Math.min(1, shake + k * Math.max(0, 1 - cam.position.distanceTo(p) / 22)); }, supply: () => { ammo = WEAPONS.map(x => x.mag); rockets = MAX_ROCKETS; if (G().nades) nades = NADES; reload = 0; audio.play('item'); note('Suministros', G().nades ? 'Vida, munición, cohetes y granadas' : 'Vida y munición'); } });
+const evs = new EventView({ scene, fx, renderer, shade: () => graf.rehaz(), hud: $('hud'), calm, touch, note: (a, b) => note(a, b), send: m => ses.send(m), sound: (n, p) => { if (mode === 'play') audio.play(n, p && where(p)); }, boom: p => { fx.boom(p); if (mode === 'play') audio.play('boom', where(p)); boomShake(p); }, shake: (p, k) => { shake = Math.min(1, shake + k * Math.max(0, 1 - cam.position.distanceTo(p) / 22)); }, supply: () => { ammo = WEAPONS.map(x => x.mag); rockets = MAX_ROCKETS; if (G().nades) nades = NADES; reload = 0; audio.play('item'); note('Suministros', G().nades ? 'Vida, munición, cohetes y granadas' : 'Vida y munición'); } });
 
 // ---------- Estado ----------
 const mapName = i => (i === SALAR ? 'El Salar' : MAPS[i].name), turn = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -240,7 +242,7 @@ function fire() {
   const d0 = dirOf(yaw, pitch + kickP), eye = { x: cam.position.x, y: cam.position.y, z: cam.position.z };
   const sp = spreadNow(); st.shots++; shieldT = 0; if (coach.s) coach.s.shots++; roll += (Math.random() < 0.5 ? -1 : 1) * [0.012, 0.05, 0.04, 0.05, 0.035, 0.008, 0.015][w]; punch = calm ? 0 : Math.max(punch, [0.12, 0.8, 0.9, 0.7, 0.6, 0.08, 0.35][w]);
   bloom = Math.min(1, bloom + (W.auto ? 0.13 : 0.4)); kickP += W.kick * (1 - ads * 0.35); yaw += (Math.random() - 0.5) * W.kick * 0.5; if (!calm) shake = Math.min(1, shake + W.kick * 2.4);
-  audio.play('shot' + w); if (ammo[w] < W.mag * 0.25 && W.auto) audio.play('empty'); vflash.visible = !W.bolt; vflash.material.opacity = 1; vflash.scale.setScalar([0.42, 0.75, 0.6, 0.7, 0.62, 0.34, 0.1][w]); vflash.material.rotation = Math.random() * 6; fx.light.position.copy(cam.position); fx.light.intensity = W.bolt ? 0 : 18;
+  audio.play('shot' + w); if (ammo[w] < W.mag * 0.25 && W.auto) audio.play('empty'); vflash.visible = !W.bolt; vflash.material.opacity = 1; vflash.scale.setScalar([0.4, 0.7, 0.58, 0.66, 0.58, 0.32, 0.1][w]); vflash.material.rotation = Math.random() * 6; fx.light.position.copy(cam.position); fx.light.intensity = W.bolt ? 0 : 18;
   const g = guns[w], tip = tmp.set(0, 0.08, -g.userData.tip); g.localToWorld(tip); vflash.position.copy(tip);
   const from = aim.set(tip.x * 0.9, tip.y * 0.9, tip.z).applyQuaternion(cam.quaternion).add(cam.position).clone();
   if (W.bolt) { volley.bolt(myId, eye, from, d0, true); ses.send({ t: 'f', w, e: [[r3(d0.x), r3(d0.y), r3(d0.z)]] }); cool = 0.3; startReload(); return; } // la recarga marca el ritmo
@@ -511,14 +513,14 @@ let rideAt = -9;
 let prev = performance.now();
 function frame(t) {
   requestAnimationFrame(frame); const raw = (t - prev) / 1000; prev = t; const still = mode === 'play' && !ses.online && held(); ses.paused = still; if (mode === 'menu') audio.setMood('menu'); const dt = still ? 1e-5 : clamp(raw, 0.001, 0.05); now += dt; // a solas, la pausa detiene la partida
-  if (raw > 0.026 && raw < 0.2) slowFrames++; else slowFrames = Math.max(0, slowFrames - 0.5); if (slowFrames > 90 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.8); slowFrames = 0; resize(); }
+  if (raw > 0.026 && raw < 0.2) slowFrames++; else slowFrames = Math.max(0, slowFrames - 0.5); if (slowFrames > 90 && graf.lento()) { slowFrames = 0; resize(); } else if (slowFrames > 90 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.8); slowFrames = 0; resize(); }
   if (clock !== null && !body.contains('relay')) clock += dt; for (const [id, a] of actors) a.pid = id; for (const a of actors.values()) a.update(dt, clock - lag);
   if (mode === 'play') control(dt); carros.update(dt, clock - lag, now);
   if (carros.mine && alive) { const { c, s } = carros.mine; Object.assign(me, seatPos(c.cur, s), { vx: c.cur.vx, vz: c.cur.vz, vy: 0, ground: true, sliding: 0 }); if (!doll) { doll = new Actor({ ...who(myId), tint: tintOf(who(myId)) }, scene); doll.spawn({ ...me, yaw, life: 0 }); doll.tag.visible = false; } doll.update(dt, now); doll.shieldT = 0; doll.root.visible = !s; doll.yaw = yaw; doll.pitch = pitch; } else if (doll) doll.root.visible = false;
-  carros.seat(actors, doll); if (mode === 'play') hud(dt); view(dt); evs.update(dt, { t: clock, me, alive, myId, actors, cam, play: mode === 'play' && phase === 'play' }); if (mode === 'play') { cam.updateMatrixWorld(); goals(); } else audio.engine(0); fx.update(dt); volley.update(dt); stage.tick(now); stage.follow?.(cam.position);
+  carros.seat(actors, doll); if (mode === 'play') hud(dt); view(dt); evs.update(dt, { t: clock, me, alive, myId, actors, cam, play: mode === 'play' && phase === 'play' }); if (mode === 'play') { cam.updateMatrixWorld(); goals(); } else audio.engine(0); fx.update(dt); volley.update(dt); stage.tick(now);
   items.forEach((it, i) => { it.g.rotation.y = now * 1.4 + i; it.g.position.y = it.y + 0.7 + Math.sin(now * 2 + i) * 0.08; });
   for (const a of actors.values()) if (a.alive && mode === 'play') { tmp.set(a.pos.x, a.pos.y + 1.6, a.pos.z); const l = cam.position.distanceTo(tmp), k = clamp(l * cam.fov / 78 / 11, 0.75, 3); a.tag.scale.set(1.9 * k, 0.356 * k, 1); a.tag.position.y = 2.1 + 0.15 * k; a.tag.visible = !(trophy && phase === 'end') && (mate(a.id) ? l < 90 && l > 3 : l < evs.far && world.clear(cam.position, tmp)); } else a.tag.visible = false;
-  renderer.shadowMap.needsUpdate = ratio > 0.7 || !(++frames % 2); if (window.__ciego && window.__pp) return; /* pruebas sin dibujo */ renderer.clear(); renderer.render(scene, cam); if (mode === 'play' && rig.visible) { renderer.clearDepth(); renderer.render(vscene, vcam); }
+  if (window.__ciego && window.__pp) return; /* pruebas sin dibujo */ graf.dibuja(mode === 'play' && rig.visible, now);
 }
 document.fonts.load('700 54px "Saira Semi Condensed"').finally(() => { menu(); readHash(); requestAnimationFrame(frame); });
-if (location.hostname === 'localhost') window.__pp = { me, get world() { return world; }, get map() { return mapId; }, setMap, scene, cam, actors: () => actors, get s() { return { mode, hp, alive, w, ammo, rockets, nades, reload, phase, left, roster, host: ses?.host, fps: slowFrames, ratio }; }, look: (y, p) => { yaw = y; pitch = p; }, volley, throwNade, ctl, keys, arm, carros, use, get md() { return md; }, get sc() { return sc; }, get tm() { return myTm; }, get heat() { return heat; }, get allowed() { return allowed; }, ses: () => ses, info: () => ({ ...renderer.info.render }), cfg, coach, net: { newCode }, pause, evs, get clock() { return clock; }, get id() { return myId; }, get st() { return st; }, get foe() { return foe; } };
+if (location.hostname === 'localhost') window.__pp = { me, graf, fx, get world() { return world; }, get map() { return mapId; }, setMap, scene, cam, actors: () => actors, get s() { return { mode, hp, alive, w, ammo, rockets, nades, reload, phase, left, roster, host: ses?.host, fps: slowFrames, ratio }; }, look: (y, p) => { yaw = y; pitch = p; }, volley, throwNade, ctl, keys, arm, carros, use, get md() { return md; }, get sc() { return sc; }, get tm() { return myTm; }, get heat() { return heat; }, get allowed() { return allowed; }, ses: () => ses, info: () => ({ ...renderer.info.render }), cfg, coach, net: { newCode }, pause, evs, get clock() { return clock; }, get id() { return myId; }, get st() { return st; }, get foe() { return foe; } };

@@ -5,6 +5,7 @@ import { PISOS } from './maps-mina.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), VERDE = 0x3fc79a, NARANJA = 0xf08a35, FUEGO = [1, 0.56, 0.22], N = 64, CAPAS = [1.3, 5.6, 10.5];
 export const theme = {
+  propia: true, // su luz horneada y sus sombras son suyas; ver grafica.js
   sun: V(0.26, 0.92, 0.22).normalize(), light: [0xe6f0ff, 5], hemi: [0xf4e6d2, 0xb8967a, 3.4], fog: [0x17130f, 14, 95], exposure: 1.12, key: [0xffd09a, 2.7], fill: [0xc9a988, 0x6a4a32, 1.5], ground: ['sand', 0x8a6f55],
   sky: { low: 0xbcd4e4, mid: 0x9cc4e0, top: 0x7fb2da, glow: 0xffffff, disc: 2, stars: 0, clouds: 0xffffff, cover: 0.6, aurora: 0 },
   tour: (t, cam, to) => { const a = t * 0.7 + 2.2; cam.set(Math.cos(a) * 12, 10.8 + Math.sin(t * 1.3) * 0.5, Math.sin(a) * 12); to.set(-Math.cos(a) * 3, 3.6, -Math.sin(a) * 3); },
@@ -54,7 +55,7 @@ function materiales(base, tex, world) {
     vec3 q=vW;float g=map2.r-.75,a=abs(sin(q.x*.29+q.z*.21+1.7*sin(q.y*.5+q.x*.19)+.9*sin(q.z*.43+q.y*.2))+g*.35),o=abs(sin(q.x*.23-q.z*.31+1.5*sin(q.y*.62+q.z*.17+2.)+.8*sin(q.x*.51))+g*.35),muro=1.-.75*smoothstep(.6,.9,vWN.y);
     float ma=smoothstep(-.15,.35,sin(q.x*.17+1.)+sin(q.z*.15+q.y*.1)*.8),mo=smoothstep(-.1,.4,sin(q.z*.19+2.)+sin(q.x*.13-1.)*.8);verde=smoothstep(.17,.07,a)*ma*muro;naranja=smoothstep(.15,.06,o)*mo*muro*(1.-verde);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.42,.27)*(.6+map2.r*.7),verde);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.25,.045)*(.55+map2.r*.7),naranja);`;
-  const vestir = (m, roca) => { const o = m.clone(); o.onBeforeCompile = s => { Object.assign(s.uniforms, { uL, uCasco, uTm: uT });
+  const vestir = (m, roca) => { const u = m.userData; m.userData = {}; const o = m.clone(); m.userData = u; o.normalMap = null; o.onBeforeCompile = s => { Object.assign(s.uniforms, { uL, uCasco, uTm: uT });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vWN;').replace('#include <project_vertex>', `#include <project_vertex>
       vec4 wM=vec4(transformed,1.);vec3 wN=normal;
       #ifdef USE_INSTANCING

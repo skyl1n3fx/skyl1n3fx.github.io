@@ -133,8 +133,8 @@ export class EventView {
   hide(boxes) {
     const undo = []; this.stage.root.children.forEach(m => { const P = m.geometry?.attributes.position; if (!P || m.matrixAutoUpdate || !m.geometry.index) return; const A = P.array; let n = 0;
       for (let i = 0; i + 11 < A.length; i += 12) for (const b of boxes) { let ok = true; for (let k = i; k < i + 12 && ok; k += 3) ok = A[k] > b.x0 - 0.07 && A[k] < b.x1 + 0.07 && A[k + 1] > b.y0 - 0.01 && A[k + 1] < b.y1 + 0.07 && A[k + 2] > b.z0 - 0.07 && A[k + 2] < b.z1 + 0.07; if (!ok) continue; undo.push([A, i, A.slice(i, i + 12), P]); for (let k = i; k < i + 12; k += 3) { A[k] = A[i]; A[k + 1] = A[i + 1]; A[k + 2] = A[i + 2]; } n++; break; }
-      if (n) P.needsUpdate = true; });
-    return () => { for (const [A, i, o, P] of undo.splice(0)) { A.set(o, i); P.needsUpdate = true; } };
+      if (n) P.needsUpdate = true; }); if (undo.length) this.shade?.();
+    return () => { if (!undo.length) return; for (const [A, i, o, P] of undo.splice(0)) { A.set(o, i); P.needsUpdate = true; } this.shade?.(); };
   }
 }
 const v0c = new T.Color();
