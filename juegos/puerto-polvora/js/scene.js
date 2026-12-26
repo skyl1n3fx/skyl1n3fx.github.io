@@ -2,6 +2,8 @@
 import * as T from 'three';
 import { COLORS as C } from './world.js';
 import { THEMES, decorate, sky as skyOf } from './themes.js';
+import { SALAR } from './salar.js';
+import { VISTA } from './salar-vista.js';
 
 const PAINT = [0xc8402b, 0x1f7f8c, 0xe9a92c, 0x2c5fa3, 0xe58a8f, 0x7dbb9a, 0xf0e2c4, 0xe06f2b, 0x9c5a86, 0xd9d3c3, 0x5b9bbf, 0xf2c84b];
 export const SUN = new T.Vector3(-0.62, 0.5, 0.6).normalize();
@@ -98,13 +100,13 @@ function materials() {
 }
 
 export function buildScene(world, parent) {
-  const scene = new T.Group(), theme = THEMES[world.id], mats = theme?.mats ? theme.mats(materials(), tex, world) : materials(); parent.add(scene);
+  const scene = new T.Group(), theme = world.id === SALAR ? VISTA : THEMES[world.id], mats = theme?.mats ? theme.mats(materials(), tex, world) : materials(); parent.add(scene);
   const b = Object.fromEntries(Object.keys(mats).map(k => [k, new Batch()]));
 
   // Suelo de adoquines
-  if (theme?.wet) { /* el fondo es el mar */ } else if (theme) b[theme.ground[0]].box(-34, -2, -34, 34, 0, 31, theme.ground[1]); else b.cobble.box(-34, -2, -18, 34, 0, 31, 0xc7b49a);
+  if (theme?.wet || theme?.own) { /* el fondo es el mar */ } else if (theme) b[theme.ground[0]].box(-34, -2, -34, 34, 0, 31, theme.ground[1]); else b.cobble.box(-34, -2, -18, 34, 0, 31, 0xc7b49a);
   for (const s of (world.base || world).solids) { // sin lo que un evento tenga puesto
-    if (s.kind === 'none') continue;
+    if (s.kind === 'none' || s.hid) continue;
     const { x0, y0, z0, x1, y1, z1, color } = s;
     if (s.kind === 'rail') { // baranda: postes y pasamanos
       const X = x1 - x0 > z1 - z0, L = X ? x1 - x0 : z1 - z0;
@@ -273,8 +275,10 @@ function sunlight(color, power, at) {
 
 function themed(world, scene, b, mats, th) {
   const uT = { value: 0 }, fog = new T.Color(th.fog[0]);
-  const move = decorate(world.id, { scene, b, rnd, pick, uT, T0: tex, world, water: (a, c, g, k = 1.6) => water(uT, fog, a, c, g, th.sun, k) });
+  const move = (th.decorate || decorate)(world.id, { world, scene, b, rnd, pick, uT, T0: tex, water: (a, c, g, k = 1.6) => water(uT, fog, a, c, g, th.sun, k) });
   for (const k in b) if (b[k].p.length) scene.add(b[k].mesh(mats[k], k !== 'glow'));
-  scene.add(skyOf(th.sky, th.sun, uT), sunlight(...th.light, th.sun), new T.HemisphereLight(...th.hemi));
-  return { root: scene, fog: new T.Fog(fog, th.fog[1], th.fog[2]), exposure: th.exposure, key: th.key, fill: [th.fill[0], th.fill[2]], tour: th.tour, tick: t => { uT.value = t; move(t); } };
+  const sun = sunlight(...th.light, th.sun); scene.add(skyOf(th.sky, th.sun, uT), sun, sun.target, new T.HemisphereLight(...th.hemi));
+  return { root: scene, fog: new T.Fog(fog, th.fog[1], th.fog[2]), exposure: th.exposure, key: th.key, fill: [th.fill[0], th.fill[2]], tour: th.tour, tick: t => { uT.value = t; move(t); },
+    // En el mapa grande la sombra acompaña a la cámara, a saltos de un metro para que no tiemble
+    follow: th.own && (p => { const x = Math.round(p.x), z = Math.round(p.z); if (sun.target.position.x === x && sun.target.position.z === z) return; sun.target.position.set(x, 0, z); sun.position.copy(th.sun).multiplyScalar(80).add(sun.target.position); }) };
 }

@@ -16,8 +16,8 @@ function abrir(id) {
     if (!window.Peer || !window.RTCPeerConnection) return no(new Error('sin-red'));
     const p = id ? new window.Peer(id, opciones()) : new window.Peer(opciones());
     const fin = setTimeout(() => { p.destroy(); no(new Error('sin-red')); }, 9000);
-    p.once('open', () => { clearTimeout(fin); ok(p); });
-    p.once('error', e => { clearTimeout(fin); p.destroy(); no(new Error(e.type === 'unavailable-id' ? 'ocupado' : 'sin-red')); });
+    const bad = e => { clearTimeout(fin); p.destroy(); no(new Error(e.type === 'unavailable-id' ? 'ocupado' : 'sin-red')); }; p.on('error', bad); // solo mientras se abre: después, un parpadeo del intermediario no debe cerrar una sala que ya va directa
+    p.once('open', () => { clearTimeout(fin); p.off('error', bad); p.on('error', () => {}); ok(p); });
   });
 }
 // Latido en un worker: los navegadores frenan los temporizadores de una pestaña en segundo plano

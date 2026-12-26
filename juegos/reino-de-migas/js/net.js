@@ -19,8 +19,8 @@ function openPeer(id) {
     if (!window.Peer || !window.RTCPeerConnection) return no(new Error('sin-red'));
     const p = id ? new window.Peer(id, options()) : new window.Peer(options());
     const end = setTimeout(() => { p.destroy(); no(new Error('sin-red')); }, 9000);
-    p.once('open', () => { clearTimeout(end); ok(p); });
-    p.once('error', e => { clearTimeout(end); p.destroy(); no(new Error(e.type === 'unavailable-id' ? 'ocupado' : 'sin-red')); });
+    const bad = e => { clearTimeout(end); p.destroy(); no(new Error(e.type === 'unavailable-id' ? 'ocupado' : 'sin-red')); }; p.on('error', bad); // solo mientras se abre: después, un parpadeo del intermediario no debe cerrar una sala que ya va directa
+    p.once('open', () => { clearTimeout(end); p.off('error', bad); p.on('error', () => {}); ok(p); });
   });
 }
 

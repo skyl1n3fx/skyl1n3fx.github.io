@@ -1,4 +1,6 @@
 // Arpón, corvo y granadas: trayectorias y la parte del árbitro. Sin dibujo: lo usan el cliente, el anfitrión y los tests.
+import { ally, foes } from './rules.js';
+import { rayCar } from './vehicles.js';
 import { WEAPONS, dirOf, spreadDir, rayPlayer, toSegment, heightOf } from './weapons.js';
 
 export const BOLT = 6, KNIFE = 7, GRENADE = 8; // GRENADE no es un arma que se empuñe: solo identifica la causa de una baja
@@ -55,7 +57,7 @@ export class Arsenal {
   constructor(match) { this.m = match; this.bolts = []; this.nades = []; this.trailAt = 0; }
   clear() { this.bolts = []; this.nades = []; }
   drop(id) { this.bolts = this.bolts.filter(b => b.id !== id); this.nades = this.nades.filter(n => n.id !== id); }
-  spawn(p) { p.nades = NADES; p.nadeAt = -9; p.bolts = []; p.mags = {}; p.trail = []; }
+  spawn(p) { p.nades = this.m.mode.nades ? NADES : 0; p.nadeAt = -9; p.bolts = []; p.mags = {}; p.trail = []; }
 
   // Revólver y subfusil: nadie dispara más balas que las del cargador sin una pausa del tamaño de la recarga
   loaded(p, i) {
@@ -70,12 +72,16 @@ export class Arsenal {
 
   // Un jugador dice que su arpón dio: tiene que haber un arpón suyo en el aire que pudiera llegar ahí, sin muros, y alguien en ese sitio
   claim(p, msg) {
-    const M = this.m, v = M.players.get(msg.v), a = msg.p, W = WEAPONS[BOLT]; if (M.phase !== 'play' || !v || v === p || !v.alive || !Array.isArray(a) || a.length !== 3 || !a.every(n => typeof n === 'number' && Math.abs(n) < 100)) return;
+    const M = this.m, v = M.players.get(msg.v), a = msg.p, W = WEAPONS[BOLT]; if (M.phase !== 'play' || !v || !foes(p, v) || !v.alive || !Array.isArray(a) || a.length !== 3 || !a.every(n => typeof n === 'number' && Math.abs(n) < 100)) return;
     const q = { x: a[0], y: a[1], z: a[2] }, h = heightOf(v.fl & 1), near = this.spots(v).filter(s => toSegment(q, { x: s.x, y: s.y + 0.2, z: s.z }, { x: s.x, y: s.y + h - 0.2, z: s.z }) < 1.1); if (!near.length) return;
-    const i = p.bolts.findIndex(b => { const age = M.t - b.at; return age < BOLT_LIFE + 0.6 && [0, 0.08, -0.08, 0.16].some(k => boltPasses(M.world, { x: b.o.x + b.vx * k, y: b.o.y, z: b.o.z + b.vz * k }, b.d, q, age + 0.35)); });
-    if (i < 0) return; p.bolts.splice(i, 1);
+    if (!this.fits(p, q, true)) return;
     const head = !!msg.head && near.some(s => q.y > s.y + h - 0.65), d = W.dmg * (head ? W.head : 1); if (d > p.budget) return; p.budget -= d;
     M.damage(v, p, d, BOLT, head);
+  }
+  // Gasta el arpón en vuelo de p que pudo llegar hasta q, si lo hay
+  fits(p, q, ok) {
+    const M = this.m; if (!ok || M.phase !== 'play') return false; const i = p.bolts.findIndex(b => { const age = M.t - b.at; return age < BOLT_LIFE + 0.6 && [0, 0.08, -0.08, 0.16].some(k => boltPasses(M.world, { x: b.o.x + b.vx * k, y: b.o.y, z: b.o.z + b.vz * k }, b.d, q, age + 0.35)); });
+    if (i < 0) return false; p.bolts.splice(i, 1); return true;
   }
 
   // Daño del corvo: 0 si no alcanza o hay un muro; el doble por la espalda, y eso lo decide el árbitro
@@ -87,7 +93,7 @@ export class Arsenal {
 
   // La granada la simula entera el árbitro: el cliente solo dice hacia dónde
   toss(p, d) {
-    const M = this.m; if (!p.alive || M.phase !== 'play' || p.nades < 1 || M.t - p.nadeAt < NADE_WAIT - 0.25 || !unit(d)) return false;
+    const M = this.m; if (!p.alive || p.ride || M.phase !== 'play' || p.nades < 1 || M.t - p.nadeAt < NADE_WAIT - 0.25 || !unit(d)) return false;
     p.nades--; p.nadeAt = M.t; p.inv = 0; const e = eyeOf(p), o = [r3(e.x), r3(e.y), r3(e.z)], c = d.map(r3);
     this.nades.push(newNade(p.id, { x: o[0], y: o[1], z: o[2] }, { x: c[0], y: c[1], z: c[2] })); M.send(null, { t: 'g', id: p.id, o, d: c }); return true;
   }
@@ -97,21 +103,23 @@ export class Arsenal {
     if (M.t >= this.trailAt) { this.trailAt = M.t + 0.05; for (const p of M.players.values()) if (p.alive) { p.trail.unshift({ x: p.x, y: p.y, z: p.z }); if (p.trail.length > 13) p.trail.pop(); } }
     this.nades = this.nades.filter(n => {
       const a = { x: n.x, y: n.y, z: n.z }, by = M.players.get(n.id); stepNade(M.world, n, dt); const s = between(a, n); let boom = n.fuse <= 0;
-      if (s.l > 0.01) for (const p of M.players.values()) if (p.alive && p.id !== n.id) { const h = rayPlayer(a, s.d, p, p.fl & 1, s.l); if (h) { boom = true; n.x = a.x + s.d.x * h.t; n.y = a.y + s.d.y * h.t; n.z = a.z + s.d.z * h.t; break; } }
+      if (s.l > 0.01) for (const p of M.players.values()) if (p.alive && p.id !== n.id && !(by && ally(by, p))) { const h = rayPlayer(a, s.d, p, p.fl & 1, s.l); if (h) { boom = true; n.x = a.x + s.d.x * h.t; n.y = a.y + s.d.y * h.t; n.z = a.z + s.d.z * h.t; break; } }
+      if (!boom && s.l > 0.01) for (const c of M.cars) if (c.alive && c.tm !== by?.tm) { const t = rayCar(a, s.d, c, s.l); if (t !== null) { boom = true; const k = Math.max(0, t - 0.1); n.x = a.x + s.d.x * k; n.y = a.y + s.d.y * k; n.z = a.z + s.d.z * k; break; } }
       if (!boom) return true;
       M.send(null, { t: 'gx', id: n.id, p: [r3(n.x), r3(n.y), r3(n.z)] }); if (by) M.burst(n, by, NADE_K * (by.bot ? M.level.dmg + 0.2 : 1), GRENADE); return false;
     });
     this.bolts = this.bolts.filter(b => { // arpones de los bots
-      const by = M.players.get(b.id), a = boltAt(b.o, b.d, b.t), z = boltAt(b.o, b.d, b.t += dt), s = between(a, z), wall = M.world.raycast(a, s.d, s.l); let t = wall ? wall.t : s.l, who = null, head = false;
-      for (const p of M.players.values()) if (p.alive && p.id !== b.id) { const h = rayPlayer(a, s.d, p, p.fl & 1, t); if (h) { t = h.t; who = p; head = h.head; } }
-      if (who && by) M.damage(who, by, Math.min(72, WEAPONS[BOLT].dmg * (head ? WEAPONS[BOLT].head : 1) * M.level.dmg), BOLT, head);
-      return !who && !wall && b.t < BOLT_LIFE;
+      const by = M.players.get(b.id), a = boltAt(b.o, b.d, b.t), z = boltAt(b.o, b.d, b.t += dt), s = between(a, z), wall = M.world.raycast(a, s.d, s.l); let t = wall ? wall.t : s.l, who = null, head = false, car = null;
+      for (const p of M.players.values()) if (p.alive && p.id !== b.id && !(by && ally(by, p))) { const h = rayPlayer(a, s.d, p, p.fl & 1, t); if (h) { t = h.t; who = p; head = h.head; } }
+      for (const c of M.cars) if (c.alive && c.tm !== by?.tm) { const h = rayCar(a, s.d, c, t); if (h !== null) { t = h; car = c; who = null; } }
+      if (car && by) M.hitCar(car, by, WEAPONS[BOLT].dmg * 0.55 * (M.level.dmg + 0.25)); if (who && by) M.damage(who, by, Math.min(72, WEAPONS[BOLT].dmg * (head ? WEAPONS[BOLT].head : 1) * M.level.dmg), BOLT, head);
+      return !who && !car && !wall && b.t < BOLT_LIFE;
     });
   }
 
   // ---------- Bots ----------
   // Quien lleva corvo guarda un subfusil para cuando el rival está lejos. Devuelve el arma que toca.
-  choose(p, dist) { if (p.ai.knife) p.w = dist < 9 ? KNIFE : dist > 11 || p.w !== KNIFE ? 5 : KNIFE; return WEAPONS[p.w]; }
+  choose(p, dist, foe) { if (p.ai.knife) p.w = foe.ride ? 5 : dist < 9 ? KNIFE : dist > 11 || p.w !== KNIFE ? 5 : KNIFE; return WEAPONS[p.w]; }
   // Adelanto y caída del arpón: [giro, elevación] que hay que sumar
   lead(p, foe, dist) { const t = dist / BS, k = 0.4 + p.ai.skill * 0.6, x = foe.x - p.x, z = foe.z - p.z; const a = Math.atan2(-x - (foe.vx || 0) * t * k, -z - (foe.vz || 0) * t * k) - Math.atan2(-x, -z); return [Math.atan2(Math.sin(a), Math.cos(a)), dist * DROP]; }
   fire(p, a, w, eye) {

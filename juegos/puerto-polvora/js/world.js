@@ -1,5 +1,6 @@
 // Mapa (cajas alineadas a los ejes), física y grafo de navegación. Sin dependencias.
 import { C, kit, MAPS } from './maps.js';
+import { SALAR, salar } from './salar.js';
 export const HALF = 32;
 export const STEP = 0.55;
 export const COLORS = C;
@@ -73,7 +74,7 @@ const shared = [];
 export const theWorld = (i = 0) => (shared[i] ||= new World(i).buildNav()); // basta con uno para el dibujo, el árbitro y los bots; los eventos lo cambian un rato con tune() y lo devuelven igual
 
 export class World {
-  constructor(id = 0) { this.id = id; Object.assign(this, id ? MAPS[id].build() : buildMap()); }
+  constructor(id = 0) { this.id = id; Object.assign(this, { half: HALF }, id === SALAR ? salar() : id ? MAPS[id].build() : buildMap()); }
 
   overlap(x, y, z, r, h) {
     for (const b of this.solids)
@@ -128,7 +129,7 @@ export class World {
     b.vx += (wish.x * speed - b.vx) * k; b.vz += (wish.z * speed - b.vz) * k;
     const walked = b.ground && !jump && b.vy <= 0;
     if (jump && b.ground) { b.vy = 8.3; b.ground = false; }
-    b.vy = Math.max(-40, b.vy - 22 * (this.grav ?? 1) * dt);
+    b.vy = Math.max(-40, b.vy - (b.grav || 22) * (this.grav ?? 1) * dt); // la gravedad del modo, y la del evento en curso
 
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b.vx), Math.abs(b.vy), Math.abs(b.vz)) * dt / 0.3));
     const s = dt / steps;
@@ -161,8 +162,8 @@ export class World {
 
   // Rejilla de 1 m con varias alturas por celda
   buildNav() {
-    const cells = new Map(), nodes = [];
-    for (let cx = -HALF; cx < HALF; cx++) for (let cz = -HALF; cz < 30; cz++) {
+    const cells = new Map(), nodes = [], H = this.half;
+    for (let cx = -H; cx < H; cx++) for (let cz = -H; cz < (H > HALF ? H : 30); cz++) {
       const x = cx + 0.5, z = cz + 0.5, ys = new Set([0]);
       for (const b of this.solids) if (b.kind !== 'none' && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) ys.add(b.y1);
       for (const y of ys) {
@@ -173,7 +174,7 @@ export class World {
       }
     }
     const at = (x, z) => cells.get(Math.floor(x) + ',' + Math.floor(z)) || [];
-    const link = (a, dx, dz) => at(a.x + dx, a.z + dz).filter(b => b.y - a.y <= STEP && a.y - b.y <= 7 && !this.overlap((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.02, (a.z + b.z) / 2, 0.4, 1.8));
+    const link = (a, dx, dz) => at(a.x + dx, a.z + dz).filter(b => b.y - a.y <= STEP && a.y - b.y <= 7 && !this.overlap((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.02, (a.z + b.z) / 2, 0.4, 1.8) && (a.y - b.y < 0.6 || !this.overlap(b.x, b.y + 0.02, b.z, 0, a.y - b.y + 1.8))); // al bajar de un salto, que no haya un piso en medio
     for (const a of nodes) {
       const side = {};
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -192,13 +193,13 @@ export class World {
     return this;
   }
 
-  nearest(p, open) { // open: prefiere un nodo al que se llegue en línea recta
+  nearest(p, open, only) { // open: prefiere un nodo al que se llegue en línea recta; only: solo entre esos nodos
     let best = null, bd = 1e9;
-    for (let r = 0; r <= 3 && !best; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++)
+    for (let r = 0; r <= 3 && bd > 4; r++) /* si en su casilla solo hay otro piso, se sigue buscando */ for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++)
       for (const n of this.cells(p.x + dx, p.z + dz)) {
         if (this.toll?.[n.i] === Infinity) continue;
         const d = Math.hypot(n.x - p.x, n.z - p.z) + Math.abs(n.y - p.y) * 3 + (n.y > p.y + STEP ? 5 : 0);
-        if (d < bd && (!open || this.free(p, n))) { bd = d; best = n; }
+        if (d < bd && (!only || only.has(n.i)) && (!open || this.free(p, n))) { bd = d; best = n; }
       }
     return best;
   }
@@ -209,8 +210,8 @@ export class World {
     return true;
   }
 
-  path(from, to) {
-    const a = this.nearest(from, true) || this.nearest(from), z = this.nearest(to);
+  path(from, to, exit) { // exit: por dónde salir si el sitio de partida no enlaza con nada
+    const a = exit || this.nearest(from, true) || this.nearest(from), z = this.nearest(to);
     if (!a || !z) return [];
     const { nodes } = this, g = new Map([[a.i, 0]]), prev = new Map(), done = new Set(), heap = [[0, a.i]];
     const push = e => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
@@ -224,6 +225,7 @@ export class World {
         if (d < (g.get(j) ?? 1e9)) { g.set(j, d); prev.set(j, i); push([d + Math.hypot(nodes[j].x - z.x, nodes[j].z - z.z), j]); }
       }
     }
-    return [];
+    const n = !exit && this.nearest(from, false, this.reach), way = n && n !== a ? this.path(from, to, n) : []; // subido a una caja sin bajada: se tira hacia lo más cercano
+    return way.length ? [n, ...way] : [];
   }
 }

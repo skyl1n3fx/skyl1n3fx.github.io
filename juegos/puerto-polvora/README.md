@@ -1,6 +1,6 @@
 # Puerto Pólvora
 
-Shooter 3D multijugador que corre entero en el navegador. Un puerto de cerros con casas de colores, ocho armas y rondas de cuatro minutos. (⌐■_■)
+Shooter 3D multijugador que corre entero en el navegador. Un puerto de cerros con casas de colores, ocho armas, siete modos, todoterrenos y rondas de cuatro minutos. (⌐■_■)
 
 ## Jugar
 
@@ -9,9 +9,24 @@ Shooter 3D multijugador que corre entero en el navegador. Un puerto de cerros co
 - **Solo con bots**: sin conexión con nadie, y la pausa detiene la partida.
 - **Bots**: tranquilos, con oficio, bravos o leyenda, y de 0 a 11. Vale para tus partidas a solas y las salas que abras.
 - **Mapa**: Puerto, Varadero, Salitrera, Glaciar, Combate Naval de Iquique, Puente Alto, Palafitos o La Mina; o todos por turnos, uno por ronda. La partida pública siempre rota.
+- **Modo**: se elige junto al mapa para tus partidas a solas y las salas que abras. *Variados* y la partida pública cambian de modo en cada ronda.
 - Caben hasta 12 personas por sala. Arriba se ve cuántas hay y la demora de tu conexión.
 
+| Modo | Cómo se gana |
+| --- | --- |
+| Todos contra todos | más bajas al acabar el tiempo |
+| Carrera de armas | cada baja cambia tu arma: pasas por las ocho y la duodécima baja es con el corvo |
+| Escopetas y cohetes | solo esas dos armas y cohetes sin límite, más bajas |
+| Puntería lunar | francotirador y poca gravedad, más bajas |
+| Duelo por equipos | 40 bajas entre todo el equipo |
+| Dominio | tres zonas que suman mientras son tuyas, hasta 150 |
+| Convoy | recoger la carga en todoterreno y llevarla a tu base, siete veces. Se juega en El Salar |
+
+Los equipos son ▲ Rojos y ● Azules, con símbolo además de color. No hay fuego amigo: balas, arpones y granadas pasan entre compañeros. Los lados se igualan al entrar o salir gente. El todoterreno lleva conductor y artillero, atropella a los rivales y estalla si recibe demasiado daño.
+
 La primera partida trae un tutorial de siete pasos que no interrumpe. Al final de cada ronda hay resumen, apodo, récord propio y revancha inmediata si todos la piden.
+
+Hay granadas en Todos contra todos, Duelo, Dominio y Convoy; en los demás modos ni granadas ni cajas verdes. Granadas, arpones y corvo también dañan a los vehículos.
 
 | Tecla | Acción |
 | --- | --- |
@@ -20,6 +35,7 @@ La primera partida trae un tutorial de siete pasos que no interrumpe. Al final d
 | Clic / clic derecho | disparar / apuntar |
 | R, 1 a 8, rueda, Q | recargar, elegir arma, arma siguiente, arma anterior |
 | G | lanzar una granada sin soltar el arma |
+| E / Q en Convoy | subir o bajar del todoterreno / cambiar de puesto |
 | F | usar una palanca, campana o detonador |
 | Tab / Esc | marcador / pausa |
 | L | copiar el enlace de la sala |
@@ -71,7 +87,7 @@ Límites que conviene conocer:
 
 - Depende del intermediario gratuito de PeerJS. Si no responde, se juega con bots.
 - Algunas redes corporativas o móviles bloquean las conexiones directas.
-- Cada jugador calcula su movimiento y sus impactos, y el árbitro comprueba velocidad, muros, cadencia, daño y que la bala pasara cerca; las explosiones las reparte él. Las granadas las simula enteras y cada arponazo lo contrasta con la trayectoria y los muros. Basta entre amigos, pero no frena a un tramposo decidido, menos aún si es el anfitrión.
+- Cada jugador calcula su movimiento y sus impactos, y el árbitro comprueba velocidad, muros, cadencia, daño, que la bala pasara cerca y que el todoterreno no salte ni atraviese muros; las explosiones las reparte él. Las granadas las simula enteras y cada arponazo lo contrasta con la trayectoria y los muros. Basta entre amigos, pero no frena a un tramposo decidido, menos aún si es el anfitrión.
 - Al cambiar de anfitrión la ronda empieza de cero. Si el anterior se cayó de golpe, el relevo puede tardar hasta un minuto.
 - Al conectarse entre sí, los navegadores de una sala pueden ver la dirección IP de los demás.
 
@@ -82,13 +98,16 @@ npm install
 npm start            # http://localhost:8080
 npm test             # mapa, física, reglas, mensajes y una ronda completa de bots
 BROKER=9121 PORT=8121 npm start # con intermediario local: abre http://localhost:8121/?broker=9121
-node test/net.e2e.cjs  # dos navegadores contra ese servidor (necesita playwright)
-node test/events.net.cjs # dos navegadores ante los mismos eventos, con relevo de anfitrión
-node test/events.ronda.cjs # dos navegadores y bots por los cinco mapas, con cambio de ronda en pleno evento
-node test/events.cjs   # capturas de cada evento (VISTA=390x844 para verlos como en un teléfono)
+node test/net.e2e.cjs  # dos navegadores contra ese servidor: sala, convoy, equipos o publica (necesita playwright)
 node test/shots.cjs    # capturas en shots/
 node test/armas.cjs pc # capturas de las armas nuevas (también bajo, vertical y apaisado)
 node test/ttk.js       # tiempo para matar de cada arma
+node test/modos.cjs convoy # capturas por modo: menu, convoy, zonas, tactil, fin o juego <modo> <mapa>
+node test/partida.cjs  # una persona automática juega los siete modos hasta el resultado
+node --test test/modos.test.js # solo los modos: cada uno en su mapa y todos en Puente Alto
+node test/events.net.cjs # dos navegadores ante los mismos eventos, con relevo de anfitrión
+node test/events.ronda.cjs # dos navegadores y bots por los cinco mapas, con cambio de ronda en pleno evento
+node test/events.cjs   # capturas de cada evento (VISTA=390x844 para verlos como en un teléfono)
 node test/mapas.cjs 7  # capturas de un mapa, o de todos sin número
 ```
 
@@ -102,6 +121,9 @@ Para añadir un mapa: suma una entrada al final de `MAPS` y, si trae decorado pr
 | `js/maps-chiloe.js`, `js/themes-chiloe.js` | Palafitos: trazado y decorado |
 | `js/maps-mina.js`, `js/themes-mina.js` | La Mina: excavación, roca y luz de faroles precalculada |
 | `js/match.js` | reglas, daño, reapariciones y bots |
+| `js/modes.js`, `js/rules.js` | modos, equipos, objetivos, carga y sus bots |
+| `js/vehicles.js`, `js/carros.js` | física del todoterreno, y su modelo y cámara |
+| `js/salar.js`, `js/salar-vista.js` | El Salar, el mapa de Convoy, y su decorado |
 | `js/weapons.js` | armas e impactos |
 | `js/arsenal.js` | arpón, corvo y granadas: trayectorias, arbitraje y bots |
 | `js/arsenal3d.js`, `js/arsenal-sonidos.js` | modelos, animaciones y sonidos de las armas nuevas |

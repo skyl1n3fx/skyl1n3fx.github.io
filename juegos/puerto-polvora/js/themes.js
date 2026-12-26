@@ -54,7 +54,7 @@ export function sky(S, sun, uT) {
 }
 
 // Relieve alrededor de la plaza de juego: queda por debajo de ella y sube al alejarse
-function land(height, c1, c2, rnd, size = 520, n = 90) {
+export function land(height, c1, c2, rnd, size = 520, n = 90) {
   const g = new T.PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2), P = g.attributes.position, cols = [], a = new T.Color(c1), b = new T.Color(c2), c = new T.Color();
   for (let i = 0; i < P.count; i++) { const h = height(P.getX(i), P.getZ(i)); P.setY(i, h); c.copy(a).lerp(b, Math.min(1, Math.max(0, h / 34)) * 0.8 + rnd() * 0.2); cols.push(c.r, c.g, c.b); }
   g.setAttribute('color', new T.Float32BufferAttribute(cols, 3)); const q = g.toNonIndexed(); q.computeVertexNormals();
@@ -64,7 +64,7 @@ const out = (x, z, r = 36) => Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - r
 const wave = (x, z) => 0.5 + 0.28 * Math.sin(x * 0.045 + z * 0.02) + 0.22 * Math.sin(z * 0.06 - x * 0.03);
 
 // Puntos que flotan o caen dentro de la zona de juego: nieve, polvo, niebla baja
-function motes(n, size, color, opacity, rnd) {
+export function motes(n, size, color, opacity, rnd) {
   const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = rnd() * 80 - 40; p[i * 3 + 1] = rnd() * 22; p[i * 3 + 2] = rnd() * 80 - 40; }
   const m = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(p, 3)), new T.PointsMaterial({ size, color, transparent: true, opacity, depthWrite: false })); m.frustumCulled = false; return m;
 }
