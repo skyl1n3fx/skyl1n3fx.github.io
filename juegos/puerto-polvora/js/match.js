@@ -1,6 +1,7 @@
 // Árbitro de la partida. Corre en el navegador del anfitrión: vida, bajas, reapariciones, objetos y bots.
 import { theWorld } from './world.js';
 import { MAPS } from './maps.js';
+import { Director } from './events.js';
 import { WEAPONS, ROCKET_SPEED, MAX_ROCKETS, dirOf, spreadDir, pelletDir, rayPlayer, splashDamage, falloff, heightOf, toSegment, } from './weapons.js';
 import { Arsenal, BOT_GUNS, WANT, NADES } from './arsenal.js';
 
@@ -16,13 +17,13 @@ export const cleanName = n => (String(n ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, 
 
 export class Match {
   // send(id, msg): id null = a todos
-  constructor({ send = () => {}, size = 6, world = null, map = 0, rotate = true, rnd = Math.random, level = 1, room = false } = {}) {
+  constructor({ send = () => {}, size = 6, world = null, map = 0, rotate = true, rnd = Math.random, level = 1, room = false, events = false } = {}) {
     this.send = send; this.size = size; this.rnd = rnd; this.level = LEVELS[level] || LEVELS[1]; this.room = room;
     this.rotate = rotate && !world; this.world = world || theWorld(map); if (!this.world.nodes) this.world.buildNav();
     this.players = new Map(); this.nextId = 1; this.t = 0; this.snapAt = 0;
     this.phase = 'play'; this.left = ROUND; this.rockets = []; this.ars = new Arsenal(this);
     this.items = this.world.pickups.map(p => ({ ...p, on: true, back: 0 }));
-    this.fill();
+    this.ev = new Director(this, events); this.fill();
   }
 
   humans() { return [...this.players.values()].filter(p => !p.bot).length; }
@@ -43,7 +44,7 @@ export class Match {
     if (bot && this.players.size >= this.size) this.players.delete(bot.id);
     const p = this.add(name);
     this.send(p.id, { t: 'hi', id: p.id, map: this.world.id, phase: this.phase, left: r2(this.left), items: this.items.map(i => i.on ? 1 : 0), roster: this.roster() });
-    this.send(p.id, this.spawnMsg(p));
+    this.send(p.id, this.spawnMsg(p)); this.ev.tell(p.id);
     // En una sala privada se practica con bots mientras se espera; al llegar el primer invitado se empieza de cero
     if (this.room && this.humans() === 2 && this.phase === 'play' && this.left < ROUND - 12) this.begin(p.id); else this.send(null, { t: 'roster', roster: this.roster() });
     this.votes();
@@ -83,6 +84,7 @@ export class Match {
       let score = Math.min(near, 26) * 1.6 - Math.max(0, near - 34) * 0.4 + this.rnd() * 7;
       for (const u of this.used) if (Math.hypot(u.x - s.x, u.z - s.z) < 7) score -= 12;
       if (p.life && Math.hypot(p.sx - s.x, p.sz - s.z) < 7) score -= 24;
+      score -= this.ev.risk(s);
       if (score > bs && near < 45 && this.seen(s, p)) score -= 30;
       if (score > bs) { bs = score; best = s; }
     }
@@ -153,36 +155,37 @@ export class Match {
       if (!s.e.some(e => toSegment(c, o, e) < 3.5 && this.sees(p, e))) return; // la bala tiene que haber pasado cerca
       s.left -= d; p.budget -= d;
       const cut = w.melee ? this.ars.cut(p, v, d) : d; if (cut) this.damage(v, p, cut, m.w, !!m.head && !w.melee);
-    } else if (m.t === 'go' && this.phase === 'end' && !p.ready) { p.ready = true; this.votes(); }
+    } else if (m.t === 'lev') this.ev.use(p, m.i);
+    else if (m.t === 'go' && this.phase === 'end' && !p.ready) { p.ready = true; this.votes(); }
   }
 
-  burst(at, owner, k, w = 3) { // onda expansiva
-    for (const p of [...this.players.values()]) { const d = p.alive ? splashDamage(this.world, at, p, p.fl & 1) : 0; if (d) this.damage(p, owner, d * (p === owner ? 1 : k), w, false, knock(at, p, d)); }
+  burst(at, owner, k, w = 3, why) { // onda expansiva; why: el evento de mapa que la causó, si no fue un arma
+    for (const p of [...this.players.values()]) { const d = p.alive ? splashDamage(this.world, at, p, p.fl & 1) : 0; if (d) this.damage(p, owner || p, d * (p === owner ? 1 : k), w, false, knock(at, p, d), why); }
   }
 
-  damage(v, by, d, w, head, k) {
+  damage(v, by, d, w, head, k, why) {
     if (!v.alive || this.phase !== 'play' || this.t < v.inv) return;
-    if (v === by) d *= 0.4;
+    if (v === by && !why) d *= 0.4;
     v.hp -= d; v.hurt = this.t;
     const kick = triple(k, 30) ? k : null;
     if (v.ai) {
       if (kick) { v.vx += kick[0]; v.vy += kick[1]; v.vz += kick[2]; v.ground = false; }
       if (by !== v && !v.ai.target) v.ai.last = { x: by.x, y: by.y, z: by.z };
     }
-    this.send(null, { t: 'dmg', v: v.id, by: by.id, w, d: Math.max(1, Math.round(d)), head, k: kick });
+    this.send(null, { t: 'dmg', v: v.id, by: by.id, w, d: Math.max(1, Math.round(d)), head, k: kick, c: why });
     if (v.hp > 0) return;
     v.alive = false; v.hp = 0; v.dead = this.t; v.d++; (this.used ||= []).push({ x: v.x, z: v.z, t: this.t, id: v.id });
-    if (by !== v) { by.k++; by.streak++; if (by.alive) by.hp = Math.min(100, by.hp + 25); } else v.k = Math.max(0, v.k - 1);
-    this.send(null, { t: 'kill', v: v.id, by: by.id, w, head, streak: by === v ? 0 : by.streak });
+    if (by !== v) { by.k++; by.streak++; if (by.alive) by.hp = Math.min(100, by.hp + 25); } else if (!why) v.k = Math.max(0, v.k - 1); // un accidente del mapa no resta
+    this.send(null, { t: 'kill', v: v.id, by: by.id, w, head, streak: by === v ? 0 : by.streak, c: why });
     this.send(null, { t: 'roster', roster: this.roster() });
   }
 
   begin(who = 0) { // who: a quién se le da la bienvenida con una ronda nueva
     if (this.next !== undefined) { this.world = theWorld(this.next); this.next = undefined; this.items = this.world.pickups.map(p => ({ ...p, on: true, back: 0 })); for (const p of this.players.values()) { p.alive = false; p.shot = null; p.air = []; if (p.ai) Object.assign(p.ai, { path: [], repath: 0, target: null, last: null, stuck: 0 }); } }
-    this.phase = 'play'; this.left = ROUND; this.rockets = []; this.ars.clear();
+    this.phase = 'play'; this.left = ROUND; this.rockets = []; this.ars.clear(); this.ev.reset(true);
     for (const p of this.players.values()) p.k = p.d = 0;
     for (const i of this.items) i.on = true;
-    this.send(null, { t: 'phase', phase: 'play', left: ROUND, map: this.world.id, who, roster: this.roster(), items: this.items.map(() => 1) });
+    this.send(null, { t: 'phase', phase: 'play', left: ROUND, map: this.world.id, who, roster: this.roster(), items: this.items.map(() => 1) }); this.ev.tell(); // después de la fase: al cambiar de mapa quien juega olvida los eventos del anterior
     for (const p of this.players.values()) this.spawn(p);
   }
 
@@ -190,7 +193,7 @@ export class Match {
     dt = Math.min(dt, 0.1); this.t += dt; this.left -= dt;
     if (this.left <= 0) {
       if (this.phase === 'play') {
-        this.phase = 'end'; this.left = PAUSE; this.rockets = [];
+        this.phase = 'end'; this.left = PAUSE; this.rockets = []; this.ev.reset();
         for (const p of this.players.values()) p.ready = false;
         this.next = this.rotate ? (this.world.id + 1) % MAPS.length : undefined; const map = this.next ?? this.world.id; theWorld(map); // se prepara durante la pausa
         this.send(null, { t: 'phase', phase: 'end', left: PAUSE, map, roster: this.roster() });
@@ -199,6 +202,7 @@ export class Match {
       }
     }
     if (this.phase === 'play') {
+      this.ev.tick(dt);
       for (const p of [...this.players.values()]) {
         p.budget = Math.min(240, p.budget + 330 * dt); p.run = Math.min(30, p.run + 20 * dt); if (!p.bot && this.t - p.sAt > 0.3) p.vx = p.vz = 0;
         if (!p.alive) { if (this.t - p.dead > RESPAWN) this.spawn(p); continue; }
@@ -237,10 +241,10 @@ export class Match {
 
   think(p, dt) {
     const a = p.ai; let w = WEAPONS[p.w]; const W = this.world, eye = { x: p.x, y: p.y + 1.6, z: p.z };
-    a.cool -= dt;
+    a.cool -= dt; this.ev.think(p, dt);
     // Percepción, unas 6 veces por segundo
     if ((a.see -= dt) <= 0) {
-      a.see = 0.16; let best = null, bd = 60;
+      a.see = 0.16; let best = null, bd = this.ev.sight;
       for (const q of this.players.values()) {
         if (q === p || !q.alive || this.t < q.inv) continue;
         const dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, q.y - p.y, dz);
@@ -280,7 +284,7 @@ export class Match {
       // No tirarse de una terraza ni pegarse a un muro al esquivar
       const next = W.nearest({ x: p.x + sx * 1.3, y: p.y, z: p.z + sz * 1.3 });
       if (a.fixed > 0) { /* llevaba rato clavado: sigue su ruta sin dejar de apuntar */ } else if (next && Math.abs(next.y - p.y) < 0.8 && Math.hypot(next.x - p.x - sx * 1.3, next.z - p.z - sz * 1.3) < 0.9) { wx = sx; wz = sz; } else { a.strafe *= -1; if (!fwd) { wx = wz = 0; } }
-      const err = (1.05 - a.skill) * (0.04 + 0.055 * Math.hypot(foe.vx || 0, foe.vz || 0) / 8);
+      const err = (1.05 - a.skill) * (0.04 + 0.055 * Math.hypot(foe.vx || 0, foe.vz || 0) / 8) + this.ev.sway * 0.09;
       const lead = w.rocket ? 0 : -0.35;
       yaw = Math.atan2(-dx, -dz) + a.ex * err;
       pitch = Math.atan2(foe.y + (w.rocket ? 0.3 : heightOf(foe.fl & 1) + lead - 0.2) - eye.y, dist) + a.ey * err * 0.7;

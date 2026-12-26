@@ -3,6 +3,7 @@ import { WEAPONS } from './weapons.js';
 import { cleanName, MAX_HUMANS } from './match.js';
 import { MAPS } from './maps.js';
 import { GRENADE } from './arsenal.js';
+import { cause as why, cleanEvents } from './events.js';
 const num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi, int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const id = v => int(v, 1, 1e9), T = v => num(v, 0, 1e8), left = v => num(v, -5, 600), gun = v => int(v, 0, WEAPONS.length - 1), cause = v => gun(v) || v === GRENADE, unit = v => vec(v, 1.01) && Math.abs(Math.hypot(...v) - 1) < 0.02, list = (a, n, ok) => Array.isArray(a) && a.length <= n && a.every(ok);
 const at = (x, y, z) => num(x, -34, 34) && num(y, -2, 60) && num(z, -34, 34), vec = (v, m) => Array.isArray(v) && v.length === 3 && v.every(n => num(n, -m, m));
@@ -28,10 +29,11 @@ export function cleanHost(m, nItems) {
   if (t === 'x') return id(m.id) && vec(m.p, 500) ? { t, id: m.id, p: m.p } : null;
   if (t === 'g') return id(m.id) && vec(m.o, 60) && at(...m.o) && unit(m.d) ? { t, id: m.id, o: [...m.o], d: [...m.d] } : null;
   if (t === 'gx') return id(m.id) && vec(m.p, 100) ? { t, id: m.id, p: [...m.p] } : null;
-  if (t === 'dmg') return id(m.v) && id(m.by) && cause(m.w) && num(m.d, 0, 250) ? { t, v: m.v, by: m.by, w: m.w, d: m.d, head: !!m.head, k: vec(m.k, 30) ? m.k : null } : null;
-  if (t === 'kill') return id(m.v) && id(m.by) && cause(m.w) && int(m.streak, 0, 9999) ? { t, v: m.v, by: m.by, w: m.w, head: !!m.head, streak: m.streak } : null;
+  if (t === 'dmg') return id(m.v) && id(m.by) && cause(m.w) && num(m.d, 0, 250) ? { t, v: m.v, by: m.by, w: m.w, d: m.d, head: !!m.head, k: vec(m.k, 30) ? m.k : null, c: why(m.c) } : null;
+  if (t === 'kill') return id(m.v) && id(m.by) && cause(m.w) && int(m.streak, 0, 9999) ? { t, v: m.v, by: m.by, w: m.w, head: !!m.head, streak: m.streak, c: why(m.c) } : null;
   if (t === 'item') return int(m.i, 0, nItems - 1) && (m.on === 0 || m.on === 1) ? { t, i: m.i, on: m.on, id: id(m.id) ? m.id : 0 } : null;
   if (t === 'ready') return int(m.n, 0, MAX_HUMANS) && int(m.of, 0, MAX_HUMANS) ? { t, n: m.n, of: m.of } : null;
+  if (t === 'ev') return cleanEvents(m);
   if (t === 'pong') return num(m.at, 0, 1e13) ? { t, at: m.at } : null;
   return t === 'full' ? { t } : null;
 }

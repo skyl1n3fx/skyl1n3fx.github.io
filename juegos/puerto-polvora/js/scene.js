@@ -103,7 +103,7 @@ export function buildScene(world, parent) {
 
   // Suelo de adoquines
   if (theme?.wet) { /* el fondo es el mar */ } else if (theme) b[theme.ground[0]].box(-34, -2, -34, 34, 0, 31, theme.ground[1]); else b.cobble.box(-34, -2, -18, 34, 0, 31, 0xc7b49a);
-  for (const s of world.solids) {
+  for (const s of (world.base || world).solids) { // sin lo que un evento tenga puesto
     if (s.kind === 'none') continue;
     const { x0, y0, z0, x1, y1, z1, color } = s;
     if (s.kind === 'rail') { // baranda: postes y pasamanos

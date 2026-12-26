@@ -70,7 +70,7 @@ export function buildMap() {
 }
 
 const shared = [];
-export const theWorld = (i = 0) => (shared[i] ||= new World(i).buildNav()); // un mapa no cambia nunca: basta con uno para el dibujo, el árbitro y los bots
+export const theWorld = (i = 0) => (shared[i] ||= new World(i).buildNav()); // basta con uno para el dibujo, el árbitro y los bots; los eventos lo cambian un rato con tune() y lo devuelven igual
 
 export class World {
   constructor(id = 0) { this.id = id; Object.assign(this, id ? MAPS[id].build() : buildMap()); }
@@ -110,8 +110,8 @@ export class World {
 
   // Avanza un cuerpo. wish = dirección deseada (longitud <= 1), en coordenadas del mundo.
   move(b, wish, jump, slide, dt) {
-    const R = 0.4;
-    if (slide && !(this.water && b.y < 0.3) && b.ground && !b.sliding && !b.slideLock && Math.hypot(b.vx, b.vz) > 4) {
+    const R = 0.4, wade = b.y < 0.3 && (this.water || this.soft?.some(q => Math.hypot(q[0] - b.x, q[1] - b.z) < q[2]));
+    if (slide && !wade && b.ground && !b.sliding && !b.slideLock && Math.hypot(b.vx, b.vz) > 4) {
       const v = Math.hypot(b.vx, b.vz), k = Math.min(13, v * 1.55) / v;
       b.vx *= k; b.vz *= k; b.sliding = 0.75;
     }
@@ -123,12 +123,12 @@ export class World {
         else b.slideLock = 0.35;
       }
     } else if (b.slideLock) b.slideLock = Math.max(0, b.slideLock - (slide ? 0 : dt));
-    const h = b.sliding ? 1.1 : 1.8, wade = this.water && b.y < 0.3, speed = wade ? 4.2 : 8.2; // en el agua se avanza a media marcha
+    const h = b.sliding ? 1.1 : 1.8, speed = wade ? 4.2 : 8.2; // en el agua se avanza a media marcha
     const k = b.sliding ? 0.6 * dt : b.ground ? Math.min(1, 13 * dt) : (wish.x || wish.z ? Math.min(1, 2.6 * dt) : 0);
     b.vx += (wish.x * speed - b.vx) * k; b.vz += (wish.z * speed - b.vz) * k;
     const walked = b.ground && !jump && b.vy <= 0;
     if (jump && b.ground) { b.vy = 8.3; b.ground = false; }
-    b.vy = Math.max(-40, b.vy - 22 * dt);
+    b.vy = Math.max(-40, b.vy - 22 * (this.grav ?? 1) * dt);
 
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b.vx), Math.abs(b.vy), Math.abs(b.vz)) * dt / 0.3));
     const s = dt / steps;
@@ -196,6 +196,7 @@ export class World {
     let best = null, bd = 1e9;
     for (let r = 0; r <= 3 && !best; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++)
       for (const n of this.cells(p.x + dx, p.z + dz)) {
+        if (this.toll?.[n.i] === Infinity) continue;
         const d = Math.hypot(n.x - p.x, n.z - p.z) + Math.abs(n.y - p.y) * 3 + (n.y > p.y + STEP ? 5 : 0);
         if (d < bd && (!open || this.free(p, n))) { bd = d; best = n; }
       }
@@ -219,7 +220,7 @@ export class World {
       if (i === z.i) { const out = []; for (let k = i; k !== undefined; k = prev.get(k)) out.push(nodes[k]); return out.reverse(); }
       if (done.has(i)) continue; done.add(i);
       for (const [j, c] of nodes[i].to) {
-        const d = g.get(i) + c;
+        const d = g.get(i) + c + (this.toll ? this.toll[j] : 0); // toll: lo que cuesta de más por un evento
         if (d < (g.get(j) ?? 1e9)) { g.set(j, d); prev.set(j, i); push([d + Math.hypot(nodes[j].x - z.x, nodes[j].z - z.z), j]); }
       }
     }
