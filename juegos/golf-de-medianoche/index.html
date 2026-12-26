@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Golf de Medianoche</title>
+<meta name="description" content="Minigolf 3D para hasta ocho personas en un museo de noche con las exposiciones vivas. En el navegador, gratis y sin instalar nada.">
+<meta name="theme-color" content="#173f3a">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/grenze-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script src="vendor/peerjs.min.js" defer></script>
+</head>
+<body data-modo="menu">
+<canvas id="c" aria-label="Vista del hoyo"></canvas>
+<div id="vela" aria-hidden="true"></div>
+<div id="letreros" aria-hidden="true"></div>
+
+<div id="hud">
+  <ol id="tarjeta" aria-label="Clasificación"></ol>
+  <div id="reloj" aria-label="Tiempo restante"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#f7ead0"/><path id="r-arco" fill="#e9b04a"/><circle cx="50" cy="50" r="46" fill="none" stroke="#a87525" stroke-width="7"/><g stroke="#4a2c14" stroke-width="3"><path d="M50 9v7M50 84v7M9 50h7M84 50h7"/></g><path id="r-aguja" d="M50 53V17" stroke="#b3243a" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="50" r="19" fill="#4a2c14"/></svg><b id="r-num">55</b></div>
+  <div id="esquina"><button id="b-sala" type="button" hidden>Sala <b></b><span>Copiar enlace</span></button><button id="b-pausa" class="redondo" type="button" aria-label="Pausa y ajustes"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="placa"><b id="p-num">1</b><div><strong id="p-nom"></strong><span id="p-dat"></span></div></div>
+  <div id="golpes"><span id="g-palos"></span><b id="g-txt"></b></div>
+  <button id="objeto" type="button"><span id="o-ico"></span><kbd>E</kbd><em id="o-nom"></em></button>
+  <button id="b-cara" class="redondo" type="button" aria-label="Gestos">^o^</button><div id="caras" hidden></div>
+  <ul id="noticias" aria-live="polite"></ul>
+  <div id="grito" role="status"></div>
+  <div id="fuerza" aria-hidden="true"><i></i></div>
+  <p id="ayudita"></p>
+  <div id="mano" aria-hidden="true" hidden><svg viewBox="0 0 64 64"><path d="M24 34V13a5 5 0 0 1 10 0v15l13 4c4 1 6 4 5 8l-3 13c-1 4-4 6-8 6H30c-3 0-5-1-7-4L12 41c-3-5 3-9 7-6z"/></svg></div>
+</div>
+
+<section id="cartel" hidden><p id="k-sala"></p><h2 id="k-nom"></h2><p id="k-par"></p><div id="k-obj"><span></span><p><b></b><i></i></p></div></section>
+<section id="repe" hidden><b>Hoyo en uno</b><span></span></section>
+<section id="hoja" hidden><h2 id="h-tit"></h2><p id="h-sub"></p><div id="h-tabla"></div><p id="h-sig"></p></section>
+<section id="final" hidden><p id="f-kao"></p><h2 id="f-tit"></h2><p id="f-sub"></p><ol id="f-lista"></ol><div class="fila"><button id="f-otra" class="b rojo" type="button">Otra ronda</button><button id="f-salir" class="b papel" type="button">Salir al menú</button></div><p id="f-votos"></p></section>
+<section id="sala" hidden><h2>Sala <output id="s-cod"></output></h2><p id="s-txt"></p><ul id="s-gente"></ul><div class="fila"><button id="s-ir" class="b rojo" type="button">Empezar la ronda</button><button id="s-copiar" class="b papel" type="button">Copiar enlace</button><button id="s-salir" class="enlace" type="button">Salir</button></div></section>
+
+<main id="menu">
+  <h1>Golf de <span>Median<svg viewBox="0 0 40 40" aria-label="o" role="img"><circle cx="20" cy="20" r="18"/><path d="M28 8a14 14 0 1 0 2 20A16 16 0 0 1 28 8z"/></svg>che</span></h1>
+  <div id="boleto">
+    <div id="talon" aria-hidden="true"><b>Entrada nocturna</b><i>Nº 0012</i></div>
+    <div data-v="inicio">
+      <p class="lema">El museo cerró hace rato. Elige bola, esquiva al dinosaurio y emboca antes que nadie.</p>
+      <div id="bolas" role="radiogroup" aria-label="Tu bola"></div>
+      <label class="campo">A nombre de <input id="nombre" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Visitante"></label>
+      <button id="jugar" class="b rojo grande" type="button">Jugar ahora</button>
+      <div class="fila tres"><button id="crear" class="b papel" type="button">Crear sala</button><button id="v-codigo" class="b papel" type="button">Entrar con código</button><button id="solo" class="b papel" type="button">Solo con bots</button></div>
+      <p class="pie"><button id="v-ayuda" class="enlace" type="button">Cómo se juega</button><button id="v-ajustes" class="enlace" type="button">Ajustes</button></p>
+    </div>
+    <form data-v="codigo" hidden><h2>Entrar a una sala</h2><p>Escribe las cinco letras que te pasaron.</p><input id="codigo" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala" placeholder="ABCDE"><p id="c-err" class="err" role="alert"></p><button class="b rojo grande" type="submit">Entrar</button><button class="enlace volver" type="button">Volver</button></form>
+    <div data-v="ayuda" hidden><h2>Cómo se juega</h2><p>Todos golpean a la vez. Nueve hoyos, 55 segundos cada uno y ocho golpes como máximo.</p><dl id="ay-teclas"></dl><p><b>Puntos.</b> Menos golpes, más puntos: 100 por embocar a la primera, 75 a la segunda, 55 a la tercera. Los cuatro primeros en llegar suman 30, 20, 12 y 6 extra.</p><p><b>Objeto.</b> Cada hoyo presta uno distinto. Lo usas una vez y cuando quieras.</p><ul id="ay-obj"></ul><button class="enlace volver" type="button">Volver</button></div>
+    <div data-v="ajustes" hidden><h2>Ajustes</h2>
+      <label class="campo">Efectos <input id="a-fx" type="range" min="0" max="1" step=".05"></label><label class="campo">Música <input id="a-mus" type="range" min="0" max="1" step=".05"></label>
+      <label class="campo">Sensibilidad al apuntar <input id="a-sen" type="range" min=".5" max="1.6" step=".1"></label>
+      <label class="campo">Calidad <select id="a-cal"><option value="auto">Automática</option><option value="alta">Alta</option><option value="baja">Ligera, sin sombras</option></select></label>
+      <label class="campo casilla"><input id="a-mov" type="checkbox"> Reducir sacudidas y vuelos de cámara</label>
+      <button class="enlace volver" type="button">Volver</button></div>
+    <div data-v="espera" hidden><h2 id="e-tit">Buscando partida</h2><p id="e-txt">Un momento, el vigilante está abriendo la puerta.</p><div id="linterna"><i></i></div><button id="e-no" class="b papel" type="button">Cancelar</button></div>
+  </div>
+</main>
+
+<section id="pausa" hidden><div class="hojita"><h2>Pausa</h2><p id="pa-txt"></p><button id="seguir" class="b rojo grande" type="button">Seguir</button><div class="fila"><button id="pa-ajustes" class="b papel" type="button">Ajustes</button><button id="salir" class="b papel" type="button">Salir al menú</button></div><dl id="pa-teclas"></dl></div></section>
+<div id="aviso" role="status"></div>
+<div id="iris" class="cerrado"><p>Apagando las luces del museo</p></div>
+<noscript>Golf de Medianoche necesita JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
